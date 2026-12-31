@@ -1,4 +1,5 @@
 // From a wish to its proof: numbers, tests, departments, decisions and risks. Everything here is decided by plain code.
+import './clean-env.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';

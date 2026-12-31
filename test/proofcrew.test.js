@@ -1,3 +1,5 @@
+import './clean-env.js';
+import { isThrowaway } from '../src/settings.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -376,7 +378,8 @@ test('a cloud computer without the locked room: only with the saved yes, and the
   assert.match(r.stdout, /SANDBOX: OFF[\s\S]*To approve this plan/);
   assert.ok(!fs.existsSync(path.join(dir, 'add.mjs')));
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, '.proofcrew/state.json'), 'utf8')).config.sandbox, false);
-  if (!noSandbox) {
+  // A container is a throwaway computer too, also without the sign of a Codespace.
+  if (!noSandbox && !isThrowaway()) {
     const own = fs.mkdtempSync(path.join(os.tmpdir(), 'bp-test-'));
     assert.equal(spawnSync(process.execPath, [cli, 'plan', 'an adder', '--ai', 'claude', '--simple'], { cwd: own, env: { ...env, CODESPACES: '', FAKE_MEMORY: `${own}.json` }, encoding: 'utf8' }).status, 0);
     assert.equal(JSON.parse(fs.readFileSync(path.join(own, '.proofcrew/state.json'), 'utf8')).config.sandbox, true, 'on a normal computer the file has no effect');

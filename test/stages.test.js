@@ -1,4 +1,5 @@
 // The user decides how much is done: levels, single stages, enterprise parts, files for other tools, and access to outside systems.
+import './clean-env.js';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';

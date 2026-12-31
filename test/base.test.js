@@ -1,4 +1,5 @@
 // The base: saved files, locks, messages, settings, logs. Each test here stands for a mistake that was found by an attack.
+import './clean-env.js';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';

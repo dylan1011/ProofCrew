@@ -1,4 +1,5 @@
 // Tests for the small parts: errors, logs, network calls, request checks, environment, commands and quality rules.
+import './clean-env.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';

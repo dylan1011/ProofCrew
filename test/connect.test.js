@@ -1,4 +1,5 @@
 // Any model and any agent tool: the connections, the gateway and the real Claude Code program in front of a stand-in service.
+import './clean-env.js';
 import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -166,7 +167,8 @@ test('"proofcrew connect" tries the key first and saves nothing when it is wrong
   const cli = spawnSync(process.execPath, [path.join(root, 'bin/proofcrew.js'), 'connect', 'svc', '--url', `${base}/v1`, '--model', 'big-coder'], { input: `${KEY}\n`, encoding: 'utf8', env: process.env });
   assert.equal(cli.status, 0, cli.stderr);
   assert.match(cli.stdout, /connected with the model big-coder/);
-  assert.match(spawnSync(process.execPath, [path.join(root, 'bin/proofcrew.js'), 'doctor'], { encoding: 'utf8', env: process.env }).stdout, /You can use: .*svc/);
+  // A connected service is used through Claude Code, so a stand-in is enough on a computer without it.
+  assert.match(spawnSync(process.execPath, [path.join(root, 'bin/proofcrew.js'), 'doctor'], { encoding: 'utf8', env: { ...process.env, PROOFCREW_CLAUDE_BIN: path.join(root, 'test/fake-claude.mjs') } }).stdout, /You can use: .*svc/);
   assert.match(spawnSync(process.execPath, [path.join(root, 'bin/proofcrew.js'), 'connect'], { encoding: 'utf8', env: process.env }).stdout, /svc +svc, big-coder/);
 });
 
