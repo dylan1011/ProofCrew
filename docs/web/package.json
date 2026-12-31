@@ -1,0 +1,25 @@
+{
+  "name": "proofcrew-web",
+  "private": true,
+  "version": "0.20.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build",
+    "types": "tsc -p ."
+  },
+  "dependencies": {
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "6.4.0",
+    "tailwindcss": "4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "8.4.6"
+  }
+}

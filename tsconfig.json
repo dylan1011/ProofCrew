@@ -1,0 +1,62 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023",
+      "DOM"
+    ],
+    "types": [
+      "node"
+    ],
+    "allowJs": true,
+    "checkJs": false,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "verbatimModuleSyntax": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "exactOptionalPropertyTypes": false
+  },
+  "include": [
+    "src/errors.js",
+    "src/files.js",
+    "src/state.js",
+    "src/projects.js",
+    "src/settings.js",
+    "src/logger.js",
+    "src/http.js",
+    "src/support.js",
+    "src/guard.js",
+    "src/env.js",
+    "src/commands.js",
+    "src/quality.js",
+    "src/preview.js",
+    "src/pictures.js",
+    "src/checkpoints.js",
+    "src/safety.js",
+    "src/tell.js",
+    "src/setup.js",
+    "src/catalog.js",
+    "src/connections.js",
+    "src/gateway.js",
+    "src/connect.js",
+    "src/stages.js",
+    "src/capabilities.js",
+    "src/access.js",
+    "src/trace.js",
+    "src/risks.js",
+    "docs/**/*.ts",
+    "installers/**/*.ts"
+  ],
+  "exclude": [
+    "docs/web"
+  ]
+}

@@ -1,0 +1,6 @@
+node_modules/
+docs/dist/
+website/
+installers/dist/
+installers/windows/payload/
+installers/windows/*.syso

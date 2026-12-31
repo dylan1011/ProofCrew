@@ -1,0 +1,66 @@
+/* The ProofCrew theme. Every color, size, corner, shadow and font of the website is here.
+   The normal Tailwind colors are switched off, so a color that is not in this list cannot be used. */
+@theme {
+  --color-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+  --font-*: initial;
+
+  /* Paper: warm, never pure white */
+  --color-canvas: #FFF9EE;
+  --color-canvas-deep: #F8EEDB;
+  --color-card: #FFFDF8;
+  --color-line: #E6D8BE;
+  --color-edge: #8A7A5C;
+  /* Text */
+  --color-ink: #1D2A33;
+  --color-mute: #52606A;
+  /* Green means proved and finished. It is also the color of the main action. */
+  --color-brand: #12743F;
+  --color-brand-up: #0F6637;
+  --color-brand-deep: #0A4F2A;
+  --color-brand-soft: #DCF1E1;
+  /* The lamp on the desk: active, chosen, look here */
+  --color-lamp: #FFC838;
+  --color-lamp-deep: #B87B00;
+  --color-lamp-soft: #FFEFC0;
+  /* A proved problem */
+  --color-bug: #AD2E1C;
+  --color-bug-soft: #FCE2DA;
+  /* The monitors in the office: code and answers */
+  --color-screen: #17242D;
+  --color-screen-up: #24353F;
+  --color-screen-line: #3B4D59;
+  --color-screen-ink: #F5F1E6;
+  --color-screen-mute: #A9B7BF;
+  --color-screen-good: #8BE0A8;
+  --color-screen-warm: #FFD66B;
+  --color-screen-cool: #9AD5E8;
+  --color-screen-bug: #FFB3A1;
+  /* The rooms of the floor plan */
+  --color-room-lab: #CFE8CB;
+  --color-room-vault: #D6E8F0;
+  --color-room-cost: #FFE29A;
+  --color-room-library: #F6CFB0;
+  --color-room-team: #DED2EC;
+  --color-floor: #E9BF8C;
+  --color-floor-line: #D8AA74;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 999px;
+
+  /* Keys have a solid edge below them. Only things on top of the page have a soft shadow. */
+  --shadow-key: 0 4px 0 0 var(--color-brand-deep);
+  --shadow-key-light: 0 4px 0 0 var(--color-edge);
+  --shadow-float: 0 18px 50px -12px rgb(29 42 51 / .38);
+
+  --spacing-section: clamp(4.5rem, 8vw, 7rem);
+  --spacing-gutter: clamp(1rem, 3vw, 1.75rem);
+
+  --font-display: 'Gabarito', 'Hanken Grotesk', ui-rounded, system-ui, sans-serif;
+  --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+}

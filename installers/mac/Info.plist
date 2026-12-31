@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleName</key><string>ProofCrew</string>
+<key>CFBundleDisplayName</key><string>ProofCrew</string>
+<key>CFBundleIdentifier</key><string>app.proofcrew.office</string>
+<key>CFBundleVersion</key><string>@VERSION@</string>
+<key>CFBundleShortVersionString</key><string>@VERSION@</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleExecutable</key><string>ProofCrew</string>
+<key>CFBundleIconFile</key><string>proofcrew</string>
+<key>LSMinimumSystemVersion</key><string>12.0</string>
+<key>LSArchitecturePriority</key><array><string>arm64</string><string>x86_64</string></array>
+<key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 Dylan Butelho. MIT license.</string>
+</dict></plist>

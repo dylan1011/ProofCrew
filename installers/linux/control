@@ -1,0 +1,11 @@
+Package: proofcrew
+Version: @VERSION@
+Section: devel
+Priority: optional
+Architecture: all
+Maintainer: Dylan Butelho <@MAIL@>
+Installed-Size: @SIZE@
+Depends: nodejs (>= 18), npm, git, bubblewrap, socat
+Description: Crew of AI agents that plans, builds and tests your project
+ ProofCrew runs on your own computer. A crew of AI agents plans, builds,
+ attacks and repairs a software project, and you watch it in a live office.

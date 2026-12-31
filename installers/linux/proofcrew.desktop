@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=ProofCrew
+Comment=Open the office of your AI crew
+Exec=proofcrew-open
+Icon=proofcrew
+Terminal=true
+Categories=Development;

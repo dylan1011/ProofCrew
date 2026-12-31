@@ -1,0 +1,82 @@
+@import 'tailwindcss';
+@import './theme.css';
+@font-face { font-family: 'Gabarito'; src: url('./fonts/gabarito.woff2') format('woff2'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'Hanken Grotesk'; src: url('./fonts/hanken.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url('./fonts/jetbrains.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
+@layer base {
+  html { background: var(--color-canvas); color-scheme: light; scroll-padding-top: 92px; -webkit-text-size-adjust: 100%; }
+  body { background: var(--color-canvas); color: var(--color-ink); font-size: 17px; line-height: 1.6; overflow-x: clip; }
+  *, ::before, ::after { min-width: 0; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; border-radius: var(--radius-sm); box-shadow: 0 0 0 3px var(--color-lamp); }
+  main:focus { outline: none; box-shadow: none; }
+  h1, h2, h3 { text-wrap: balance; }
+  ::selection { background: var(--color-lamp); color: var(--color-ink); }
+}
+@layer components {
+  .no-bar { scrollbar-width: none; }
+  .no-bar::-webkit-scrollbar { display: none; }
+
+  /* A key: it goes down when it is pressed, and its edge disappears. */
+  .key { margin-bottom: 4px; transition: transform .09s ease-out, box-shadow .09s ease-out, background-color .15s; }
+  .key:hover { transform: translateY(1px); box-shadow: 0 3px 0 0 var(--edge); }
+  .key:active { transform: translateY(4px); box-shadow: 0 0 0 0 var(--edge); }
+  .key { --edge: var(--color-brand-deep); }
+  .key.shadow-key-light { --edge: var(--color-edge); }
+
+  .panel { border: 2px solid var(--color-line); background: var(--color-card); border-radius: var(--radius-lg); }
+  a.panel, .panel.live { transition: border-color .15s, background-color .15s; }
+  a.panel:hover, .panel.live:hover { border-color: var(--color-brand); }
+
+  /* The sign on the door of a room, as in the office. */
+  .sign { display: inline-flex; align-items: center; align-self: flex-start; gap: .5rem; border-radius: var(--radius-sm); background: var(--color-screen); color: var(--color-screen-ink); font-size: 13px; font-weight: 700; padding: .3rem .7rem; }
+  /* The wooden floor of the office. */
+  .floor { background: var(--color-floor) repeating-linear-gradient(0deg, transparent 0 34px, var(--color-floor-line) 34px 36px); }
+
+  .toast { animation: rise .18s ease-out; }
+  .stamp { animation: stamp .26s cubic-bezier(.2, 1.5, .5, 1); }
+  .tick-line { animation: draw .7s .15s cubic-bezier(.6, 0, .3, 1) backwards; }
+
+  /* The text of the docs. It is built from Markdown, so it is styled by element. */
+  .prose > * + * { margin-top: 1.15rem; }
+  .prose h2 { margin-top: 3.2rem; font-family: var(--font-display); font-size: 1.75rem; font-weight: 700; letter-spacing: -.015em; line-height: 1.2; }
+  .prose h3 { margin-top: 2.3rem; font-family: var(--font-display); font-size: 1.3rem; font-weight: 700; }
+  .prose h4 { margin-top: 1.7rem; font-weight: 700; }
+  .prose .anchor { margin-left: .5rem; color: var(--color-brand); opacity: 0; transition: opacity .15s; }
+  .prose :is(h2, h3, h4):hover .anchor, .prose .anchor:focus { opacity: 1; }
+  .prose a:not(.anchor), .link { color: var(--color-brand); font-weight: 600; text-decoration: underline; text-decoration-color: var(--color-lamp); text-decoration-thickness: 3px; text-underline-offset: 4px; transition: text-decoration-color .15s; }
+  .prose a:not(.anchor):hover, .link:hover { text-decoration-color: var(--color-brand); }
+  .prose strong, .prose b { font-weight: 700; }
+  .prose ul, .prose ol { padding-left: 1.4rem; display: grid; gap: .45rem; }
+  .prose ul { list-style: disc; } .prose ol { list-style: decimal; }
+  .prose li::marker { color: var(--color-brand); font-weight: 700; }
+  .prose :not(pre) > code { font-family: var(--font-mono); font-size: .84em; background: var(--color-canvas-deep); border-radius: var(--radius-sm); padding: .14rem .4rem; overflow-wrap: anywhere; }
+  .prose .code { position: relative; border-radius: var(--radius-md); background: var(--color-screen); color: var(--color-screen-ink); overflow: hidden; }
+  .prose .code pre { overflow-x: auto; padding: 1rem 5.5rem 1rem 1.1rem; font-family: var(--font-mono); font-size: 13px; line-height: 1.75; }
+  .prose .copy { position: absolute; top: 4px; right: 4px; min-height: 44px; padding: 0 .9rem; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; color: var(--color-screen-mute); background: var(--color-screen); cursor: pointer; transition: color .15s, background-color .15s; }
+  .prose .copy:hover { color: var(--color-screen-ink); background: var(--color-screen-up); }
+  .prose .scroll { overflow-x: auto; border: 2px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-card); }
+  .prose table { width: 100%; border-collapse: collapse; font-size: .94rem; }
+  .prose th { text-align: left; font-weight: 700; background: var(--color-canvas-deep); }
+  .prose :is(th, td) { padding: .7rem 1rem; vertical-align: top; min-width: 7rem; }
+  .prose tbody td { border-top: 1px solid var(--color-line); }
+  .prose .note { border-radius: var(--radius-md); padding: 1rem 1.2rem; background: var(--color-room-vault); }
+  .prose .note > * + * { margin-top: .35rem; }
+  .prose .note-title { font-weight: 700; }
+  .prose .note.tip { background: var(--color-brand-soft); }
+  .prose .note.warning { background: var(--color-lamp-soft); }
+  .prose .note.danger { background: var(--color-bug-soft); }
+  .prose .tabs { border: 2px solid var(--color-line); border-radius: var(--radius-lg); background: var(--color-card); }
+  .prose .tabs [role=tablist] { display: flex; overflow-x: auto; scrollbar-width: none; border-bottom: 1px solid var(--color-line); padding: 0 .5rem; }
+  .prose .tabs [role=tab] { flex: none; min-height: 46px; padding: 0 .8rem; font-size: .9rem; font-weight: 600; color: var(--color-mute); border-bottom: 4px solid transparent; cursor: pointer; transition: color .15s, border-color .15s; }
+  .prose .tabs [role=tab]:hover { color: var(--color-ink); border-color: var(--color-line); }
+  .prose .tabs [role=tab][aria-selected=true] { color: var(--color-ink); border-color: var(--color-lamp); }
+  .prose .tabs [role=tabpanel] { padding: 1.1rem 1.2rem; }
+  .prose .tabs [role=tabpanel] > * + * { margin-top: .9rem; }
+  .prose .tab-name { display: none; }
+  .prose img { width: 100%; height: auto; border-radius: var(--radius-md); }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes stamp { from { opacity: 0; transform: scale(1.7) rotate(-14deg); } }
+@keyframes draw { from { clip-path: inset(-20% 100% -20% 0); } to { clip-path: inset(-20% 0 -20% 0); } }
+@media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }

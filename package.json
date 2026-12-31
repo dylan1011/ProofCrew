@@ -1,0 +1,54 @@
+{
+  "name": "proofcrew",
+  "version": "0.20.0",
+  "description": "A crew of AI agents that plans, builds and attacks your project on your own machine while you are away.",
+  "type": "module",
+  "bin": {
+    "proofcrew": "bin/proofcrew.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skill",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "docs": "node docs/build/main.ts",
+    "docs:check": "node docs/build/main.ts --check",
+    "types": "tsc -p .",
+    "test": "node --test test/base.test.js test/proofcrew.test.js test/connect.test.js test/stages.test.js test/trace.test.js",
+    "test:docs": "node --test docs/test/docs.test.ts test/parts.test.js",
+    "check": "npm run types && npm run docs:check && npm run test:docs && npm run test:installers && npm test",
+    "website": "node docs/build/website.ts",
+    "installers": "node installers/build.ts",
+    "test:installers": "node --test installers/installers.test.ts && cd installers/windows && go vet . && go test ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@types/markdown-it": "^14.2.0",
+    "@types/node": "^22.20.8",
+    "markdown-it": "^15.2.2",
+    "typescript": "^7.1.2",
+    "zod": "^4.6.7"
+  },
+  "author": "Dylan Butelho",
+  "keywords": [
+    "ai",
+    "agents",
+    "coding-agent",
+    "multi-agent",
+    "cli",
+    "ollama",
+    "openrouter",
+    "claude-code",
+    "testing"
+  ],
+  "os": [
+    "darwin",
+    "linux"
+  ]
+}
