@@ -29,5 +29,5 @@ ProofCrew is an office of AI agents on your own computer. You write one sentence
 | Solve an error | [Fix a problem](troubleshooting.md) or [Error codes](errors.md) |
 
 ::: warning Version {{version}} is a test version
-No real AI model has finished a complete project with it yet. Read [what is not proved yet](limits.md) before you trust it with real work.
+Only two very small projects were built with a real AI model until now. Read [what is not proved yet](limits.md) before you trust it with real work.
 :::

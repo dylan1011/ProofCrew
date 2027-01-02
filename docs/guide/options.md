@@ -11,7 +11,11 @@ Write options after the text, for example `proofcrew build "your goal" --budget 
 | `--ask` | Show the plan and wait for your yes before building | [build](commands.md#build) |
 | `--accept` | With start: ignore the project tests that block the work | [start](commands.md#start) |
 | `--level basic` | How much is done: basic, standard, complete or enterprise. Without it, complete | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
-| `--skip panel,compare` | Stages to leave out: research, product, architecture, threats, design, attack, panel, compare, code, safety, kit, guides, exam | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
+| `--mode balanced` | Which models work with Claude Code: fast, balanced, best or own. Without it, balanced | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
+| `--step-ai STEP=TOOL:MODEL` | The model for one step: plan, design, hard, code, repair, test, judge, review, exam or small. You can use it several times | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
+| `--no-extras` | Basic and Standard: only what you asked for, without the features that people expect | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
+| `--no-kit` | Start without the design kit | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
+| `--skip panel,compare` | Stages to leave out: research, product, architecture, threats, design, attack, panel, compare, code, screens, safety, kit, guides, exam | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
 | `--with exam` | Stages to add to the level, with the same names | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
 | `--tools grafana,jira` | Tools that you already work with. The crew fits the product to them | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
 | `--change` | With access: ask for everything again | [access](commands.md#access) |
@@ -41,5 +45,6 @@ Write options after the text, for example `proofcrew build "your goal" --budget 
 | `--log FILE` | With watch: read the log file of the app | [watch](commands.md#watch) |
 | `--webhook URL` | Also send news to Slack, Discord or ntfy.sh, for example to your phone | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start) |
 | `--no-sandbox` | Turn off protection. Only inside a container or a virtual machine | [build](commands.md#build), [plan](commands.md#plan), [start](commands.md#start), [try](commands.md#try) |
+| `--yes` | With update: do not ask, for scripts | [update](commands.md#update) |
 | `--help` or `-h` | Show the help | every command |
 | `--version` or `-v` | Show the version | every command |

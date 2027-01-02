@@ -17,11 +17,31 @@ proofcrew build "your goal" --build-ai cursor --test-ai ollama:qwen3.8:27b
 - `--ai` changes everybody. The other four options change one group and win over `--ai`.
 - In a running project, change it in **Settings**. The crew uses it from the next job.
 
+## A model for each step
+
+With Claude Code, you do not have to write a model. ProofCrew spreads the steps over a strong, a middle and a small model:
+
+| Choice | What it does |
+|---|---|
+| `fast` | Middle and small models. Quick and light on your limits |
+| `balanced` | Strong models plan, design and judge. Middle ones build, repair and test. This is the usual choice |
+| `best` | The strong model for almost every step |
+| `own` | One model: what you chose for the group |
+
+```sh
+proofcrew build "your goal" --mode fast
+proofcrew build "your goal" --step-ai exam=claude:opus --step-ai small=ollama:qwen3.8:27b
+```
+
+`--step-ai` changes one step and wins over everything else. The steps are `plan`, `design`, `hard`, `code`, `repair`, `test`, `judge`, `review`, `exam` and `small`. Marcus marks a task as hard only when it has a difficult algorithm, money or rights in it.
+
+If your account does not have one of these models, ProofCrew says so and uses the normal model of Claude Code. In the office, the choice is in the form for a new project and in **Settings**.
+
 ## Rules that work well
 
 1. **Use different models for the developers and the test lab.** Two models rarely miss the same mistake. ProofCrew warns you when both are the same.
-2. **Put the strongest model in the build group.** It does most of the work.
-3. **Use a free model for the User lab.** It mostly reads and tries things.
+2. **Give planning and judging to a strong model.** A wrong plan makes every later step expensive. Normal code needs only a good middle model.
+3. **The UI judge must be able to see pictures.** Not every open model can do that.
 
 ## How they share what they know
 

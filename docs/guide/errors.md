@@ -98,6 +98,24 @@ Exit code 3. `proofcrew doctor` shows all problems of this kind together.
 
 **What to do:** Check the internet and try again. Behind a company proxy, read the network page of the docs.
 
+### PC205: The website for updates did not answer
+
+**Why:** There is no internet, the website is down, or this version does not know its address.
+
+**What to do:** Try again later. You can also download the new file and install it as you did the first time. Your projects stay.
+
+### PC206: The new version was not accepted
+
+**Why:** The file is damaged, or it does not fit to what the website says about it.
+
+**What to do:** Nothing was changed. Run `proofcrew update` again. If it comes back, tell the people who make ProofCrew.
+
+### PC207: The update could not be installed
+
+**Why:** npm could not replace the program, often because your user may not write in the folder of global programs.
+
+**What to do:** Read the message. Download the new file and install it in the same way as the first time.
+
 ## The project is in another state
 
 Exit code 4. Nothing was changed.
@@ -197,6 +215,12 @@ Exit code 4. Nothing was changed.
 **Why:** An older ProofCrew cannot understand everything that a newer one saved.
 
 **What to do:** Install the newest version. Your project was not changed.
+
+### PC320: An agent left a link instead of a file
+
+**Why:** A link can lead to a private file outside of the project, so ProofCrew does not follow it.
+
+**What to do:** Nothing was read. The job is tried again by itself. If it comes back, choose another AI for this group.
 
 ### PC315: This checkpoint does not exist
 

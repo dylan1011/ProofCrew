@@ -4,7 +4,7 @@ A tool for your own computer where a team of AI agents plans, builds and tests a
 
 ![The office: rooms with the agents on the left, and a panel with the current work, open questions and a picture of the product on the right](docs/website/images/office.webp)
 
-> **State: test version 0.20.** All automatic tests pass with a stand-in for the AI. No complete project was built with a real AI model yet. See [what is not proved yet](docs/guide/limits.md) and the [roadmap](docs/design/roadmap.md).
+> **State: test version 0.21.** All automatic tests pass with a stand-in for the AI. Two very small projects were built with a real AI model on a real Mac. Larger ones, and the test lab with a real AI, are not proved yet. See [what is not proved yet](docs/guide/limits.md) and the [roadmap](docs/design/roadmap.md).
 
 ## Where to look
 
@@ -65,7 +65,7 @@ You need Node.js 18 or newer, Git, and one AI tool. On Linux, also `sudo apt ins
 
 ```sh
 npm pack
-npm install -g ./proofcrew-0.20.0.tgz
+npm install -g ./proofcrew-0.21.0.tgz
 proofcrew setup
 proofcrew build "A page that counts words" --level basic
 ```

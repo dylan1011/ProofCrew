@@ -29,6 +29,12 @@ const KINDS = [['windows', '.exe'], ['mac', '-mac.zip'], ['linux', '.deb'], ['ot
 const sizeOf = (bytes: number): string => (bytes >= 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`);
 const hashOf = (data: Buffer): string => crypto.createHash('sha256').update(data).digest('hex');
 
+/** The bold titles of the changes in this version. */
+export const notesOf = (version: string, text: string = fs.readFileSync(at('docs/content/changelog.md'), 'utf8')): string[] => {
+  const part = text.split(/^## /m).find((p) => p.startsWith(`${version}\n`)) ?? '';
+  return [...part.matchAll(/^- \*\*(.+?)\*\*/gm)].map((m) => (m[1] ?? '').replace(/`/g, '').replace(/[.,]$/, '')).slice(0, 12);
+};
+
 /** The installers come from "npm run installers". The website shows only files that exist. */
 export function buildWebsite(one: Package = pack(), preview = false, installers: ReadonlyMap<string, Buffer> = new Map([[one.file, one.data]])): Map<string, string | Buffer> {
   const settings = Settings.parse(JSON.parse(fs.readFileSync(at('docs/website/settings.json'), 'utf8')));
@@ -46,6 +52,8 @@ export function buildWebsite(one: Package = pack(), preview = false, installers:
     ...fs.readdirSync(at('docs/website/images')).map((f): [string, Buffer] => [`images/${f}`, fs.readFileSync(at('docs/website/images', f))]),
     ...[...installers].map(([name, data]): [string, Buffer] => [`download/${name}`, data]), ['download/proofcrew.tgz', one.data],
     ['download/SHA256SUMS.txt', [...downloads.map((d) => `${d.hash}  ${d.file}`), `${hashOf(one.data)}  proofcrew.tgz`, ''].join('\n')],
+    // "proofcrew update" reads this file.
+    ['download/latest.json', `${JSON.stringify({ version: one.version, file: one.file, sha256: hashOf(one.data), size: one.data.length, notes: notesOf(one.version) }, null, 2)}\n`],
     ['robots.txt', 'User-agent: *\nAllow: /\n'],
     // Vercel reads this file. The names stay as they are, and the browser gets strict rules.
     ['vercel.json', `${JSON.stringify({ cleanUrls: false, headers: [{ source: '/(.*)', headers: [{ key: 'X-Content-Type-Options', value: 'nosniff' }, { key: 'X-Frame-Options', value: 'DENY' }, { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }, { key: 'Content-Security-Policy', value: "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" }] }] }, null, 2)}\n`],

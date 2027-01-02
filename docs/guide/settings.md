@@ -9,6 +9,10 @@ Change them in the office under **Settings**. A working crew uses a change from 
 | Minutes between notes | 5 to 240 | 30 |
 | People at the same time | 1 to 8, whole number | 3 |
 | Small plan | on or off | off |
+| Features that people expect | on or off | on |
+| Design kit | on or off | on |
+| Models for the steps | fast, balanced, best, own | balanced |
+| Model for a single step | `{ "step": "tool:model" }` | none |
 | Enterprise features | on or off | off |
 | Tools that you use | at most 20 names | none |
 | Research | on or off | on |
@@ -19,6 +23,7 @@ Change them in the office under **Settings**. A working crew uses a change from 
 | Test lab | on or off | on |
 | User lab | on or off | on |
 | Comparison | on or off | on |
+| UI judge | on or off | on |
 | Code review | on or off | on |
 | Safety check | on or off | on |
 | Tool files | on or off | on |

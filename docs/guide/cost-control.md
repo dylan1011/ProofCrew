@@ -15,7 +15,7 @@ The cost limit is for the whole project. The time limit is for one run.
 |---|---|---|
 | Free online models | Not needed | 50 requests a day, or 1,000 after you bought $10 of credits one time |
 | Paid OpenRouter models | Yes, but the cost can arrive a little late | Also set a credit limit on the key |
-| Claude Code | Yes, with an estimate | It is not your bill. Your plan also has its own limits |
+| Claude Code | Yes, with an estimate | With a subscription it is not a bill, but it uses up the limits of your plan. With an API key it is real money |
 | Ollama | Not needed | Paid cloud models are blocked |
 | Antigravity, Cortex Code, Codex, Cursor | **No** | They use your own plan. Only the time limit stops them |
 

@@ -11,13 +11,14 @@ ProofCrew treats a short goal as a wish for a **finished product**. You do not h
 1. **Research.** Amara looks for 3 to 5 products of the same kind. She notes what they do well, what users dislike, and which features every good one has.
 2. **What "finished" means.** Sofia writes a numbered list, Anton decides the structure, and Yara and Paul list the dangers and the rules for personal data. Each point later needs a proof, see [From wish to proof](proof.md).
 3. **A complete plan.** Every important point gets a task in a phase. There is also an answer and a proof for eight areas, see below. Plain code compares the plan with the lists. If something is missing, the plan goes back, up to two times.
-4. **A design system.** Elena decides colors, sizes, buttons, messages and empty states before anybody builds a screen.
+4. **A design.** The product starts with a finished [design kit](screens.md). Elena decides what each screen shows first, its words and its states.
 5. **Build and attack**, phase by phase, see [How a phase passes](testing.md).
 6. **Comparison.** Amara gets real pictures of the screens, uses the finished product and compares it with the professional ones. Important gaps are built, at most 6 each time. Then she looks one more time.
 7. **Code review.** Walter reads the code with another model than the one that wrote it. Careless AI work is removed.
-8. **Safety check.** Plain code looks for keys in the code and for packages with known security holes.
-9. **Instructions.** Tessa writes five documents, see below.
-10. **Final exam** by Edith.
+8. **UI judge.** Henrik looks at pictures of the real screens. Serious problems keep the release closed.
+9. **Safety check.** Plain code looks for keys in the code and for packages with known security holes.
+10. **Instructions.** Tessa writes five documents, see below.
+11. **Final exam** by Edith.
 
 The plan also answers a list of [parts of a professional system](enterprise.md), such as roles, backups and automatic checks.
 

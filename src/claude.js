@@ -4,9 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { toolHomes } from './connections.js';
 import { onThisComputer } from './crew.js';
-import { AGENT_DIRS, run, SECRET_DIRS, SECRET_FILES } from './exec.js';
+import { claudeNeeds, withoutSecrets } from './env.js';
+import { run } from './exec.js';
 import { homeFile } from './projects.js';
 import { callLimit, connection, providerProblem, realCost, replacement } from './providers.js';
+import { AGENT_DIRS, personalFolders, SECRET_DIRS, SECRET_FILES } from './room.js';
 import { BUILDERS, PANEL, TESTERS } from './teams.js';
 
 const HOSTS = ['registry.npmjs.org', '*.npmjs.org', 'pypi.org', 'files.pythonhosted.org'];
@@ -15,11 +17,11 @@ const bin = () => process.env.PROOFCREW_CLAUDE_BIN || 'claude';
 export const canWrite = (role) => role === 'medic' || BUILDERS.includes(role) || TESTERS.includes(role) || PANEL.includes(role) || role === 'evaluator' || role === 'analyst';
 
 // Folders with sign-ins of other programs. Claude Code needs its own folder, so that one is not in the list.
-const privateDirs = () => [...new Set([...SECRET_DIRS, ...AGENT_DIRS, ...toolHomes()])].filter((d) => d !== '.claude' && !d.startsWith('.claude/'));
+const privateDirs = (dir, project) => [...new Set([...SECRET_DIRS, ...AGENT_DIRS, ...toolHomes(), ...personalFolders([dir, project])])].filter((d) => d !== '.claude' && !d.startsWith('.claude/'));
 
 export function buildArgs({ dir, role, rolePrompt, schema, maxUsd, config, project = dir, tool = 'claude', model = '', extra = {} }) {
-  const PRIVATE = privateDirs();
-  const deny = ['Bash(git push *)', 'Bash(git commit *)', 'Edit(.proofcrew/**)', 'Read(.proofcrew/**)', ...PRIVATE.map((d) => `Read(~/${d}/**)`), ...SECRET_FILES.map((f) => `Read(~/${f})`), `Read(/${homeFile('')}/**)`, `Read(/${path.join(project, '.proofcrew')}/**)`];
+  const PRIVATE = privateDirs(dir, project);
+  const deny = ['Bash(git push *)', 'Bash(git commit *)', 'Edit(.git/**)', 'Edit(.proofcrew/**)', 'Read(.proofcrew/**)', ...PRIVATE.map((d) => `Read(~/${d}/**)`), ...SECRET_FILES.map((f) => `Read(~/${f})`), `Read(/${homeFile('')}/**)`, `Read(/${path.join(project, '.proofcrew')}/**)`];
   if (!TESTERS.includes(role)) deny.push('Edit(proofcrew-tests/**)');
   const settings = {
     ...extra,
@@ -74,7 +76,7 @@ async function ask(opts) {
     problem = await providerProblem(provider, model);
   } catch (e) { return { ok: false, cost: 0, kind: 'error', message: e.message }; }
   if (problem) return { ok: false, cost: 0, kind: 'auth', message: problem };
-  const env = { ...process.env };
+  const env = withoutSecrets(process.env, claudeNeeds(process.env));
   for (const k of Object.keys(env)) if (k === 'CLAUDECODE' || k === 'CLAUDE_CODE_ENTRYPOINT') delete env[k];
   const link = await connection(provider, model, env, opts.maxUsd);
   try { return await talk(opts, { provider, model, note, link }); } finally { await link.close?.(); }

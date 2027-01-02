@@ -12,7 +12,7 @@ Plan and build it in the background, without questions. Checks the computer and 
 proofcrew build "A booking page for a hair salon" --ask --budget 5
 ```
 
-Options: [`--ask`](options.md), [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
+Options: [`--ask`](options.md), [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--mode`](options.md), [`--step-ai`](options.md), [`--no-extras`](options.md), [`--no-kit`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
 
 ### proofcrew plan
 
@@ -22,7 +22,7 @@ Only make the plan and show it. Nothing is built. The plan is saved, and you can
 proofcrew plan "A booking page for a hair salon"
 ```
 
-Options: [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
+Options: [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--mode`](options.md), [`--step-ai`](options.md), [`--no-extras`](options.md), [`--no-kit`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
 
 ### proofcrew change
 
@@ -40,7 +40,7 @@ Begin a saved plan, or continue after a stop, a limit or a restart. New limits r
 proofcrew start --budget 40
 ```
 
-Options: [`--accept`](options.md), [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
+Options: [`--accept`](options.md), [`--budget`](options.md), [`--hours`](options.md), [`--every`](options.md), [`--parallel`](options.md), [`--webhook`](options.md), [`--ai`](options.md), [`--plan-ai`](options.md), [`--build-ai`](options.md), [`--test-ai`](options.md), [`--review-ai`](options.md), [`--level`](options.md), [`--mode`](options.md), [`--step-ai`](options.md), [`--no-extras`](options.md), [`--no-kit`](options.md), [`--skip`](options.md), [`--with`](options.md), [`--tools`](options.md), [`--simple`](options.md), [`--no-panel`](options.md), [`--no-exam`](options.md), [`--brutal`](options.md), [`--allow-host`](options.md), [`--no-sandbox`](options.md)
 
 ### proofcrew stop
 
@@ -182,6 +182,30 @@ Show or add a rule for all your projects. House rules are saved in `~/.proofcrew
 proofcrew rules "Write all texts for users in simple English"
 ```
 
+### proofcrew good
+
+Say that the finished product is good. ProofCrew remembers it on this computer. It does not change the product.
+
+```sh
+proofcrew good "The table is easy to read"
+```
+
+### proofcrew bad
+
+Say what is not good, so the next products avoid it. The UI judge looks for it in all later projects. To repair it in this project, use `proofcrew ticket`.
+
+```sh
+proofcrew bad "Too many colors on one page"
+```
+
+### proofcrew lessons
+
+Show what the crew learned from its mistakes, or remove one rule. A mistake that comes back in three projects becomes a short rule for the developers. Plain code counts, and the words of the rules are fixed. With the name of a rule, it is removed and does not come back.
+
+```sh
+proofcrew lessons "dead button"
+```
+
 ## Watch a live app
 
 ### proofcrew watch
@@ -247,6 +271,16 @@ Open these docs. They also work offline. Writes the docs to `~/.proofcrew/docs.h
 ```sh
 proofcrew docs
 ```
+
+### proofcrew update
+
+Install the newest version. Shows what is new and asks for your yes. It does not work while a crew is working. The file is checked, and the old version comes back when the new one does not start. Your projects, keys and settings stay. `off` stops the daily look of the office for a new version, and `on` starts it again.
+
+```sh
+proofcrew update
+```
+
+Options: [`--yes`](options.md)
 
 ### proofcrew explain
 

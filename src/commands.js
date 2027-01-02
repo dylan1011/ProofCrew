@@ -15,7 +15,7 @@
 
 const LIMITS = ['budget', 'hours', 'every', 'parallel', 'webhook'];
 const CREW = ['ai', 'plan-ai', 'build-ai', 'test-ai', 'review-ai'];
-const QUALITY = ['level', 'skip', 'with', 'tools', 'simple', 'no-panel', 'no-exam', 'brutal'];
+const QUALITY = ['level', 'mode', 'step-ai', 'no-extras', 'no-kit', 'skip', 'with', 'tools', 'simple', 'no-panel', 'no-exam', 'brutal'];
 const REACH = ['allow-host', 'no-sandbox'];
 
 /** @type {readonly Command[]} */
@@ -41,6 +41,9 @@ export const COMMANDS = Object.freeze([
   { name: 'say', args: '"text"', group: 'Talk', text: 'Write in the chat', more: 'Marcus answers while the crew goes on. A wish becomes a rule for everybody. Each message is one AI job.', example: 'proofcrew say "Prices are always in euros"', options: [] },
   { name: 'ticket', args: '"text"', group: 'Talk', text: 'Report a problem or ask for a change', more: 'Tickets are done after the phases. This also works when the project is finished: write the ticket, then run `proofcrew start`.', example: 'proofcrew ticket "The date is wrong after midnight"', options: [] },
   { name: 'rules', args: '["text"]', group: 'Talk', text: 'Show or add a rule for all your projects', more: 'House rules are saved in `~/.proofcrew/rules.md`. Every agent gets them in every project. For one project, use `AGENTS.md` in the project or `proofcrew say`.', example: 'proofcrew rules "Write all texts for users in simple English"', options: [] },
+  { name: 'good', args: '["text"]', group: 'Talk', text: 'Say that the finished product is good', more: 'ProofCrew remembers it on this computer. It does not change the product.', example: 'proofcrew good "The table is easy to read"', options: [] },
+  { name: 'bad', args: '"text"', group: 'Talk', text: 'Say what is not good, so the next products avoid it', more: 'The UI judge looks for it in all later projects. To repair it in this project, use `proofcrew ticket`.', example: 'proofcrew bad "Too many colors on one page"', options: [] },
+  { name: 'lessons', args: '[NAME]', group: 'Talk', text: 'Show what the crew learned from its mistakes, or remove one rule', more: 'A mistake that comes back in three projects becomes a short rule for the developers. Plain code counts, and the words of the rules are fixed. With the name of a rule, it is removed and does not come back.', example: 'proofcrew lessons "dead button"', options: [] },
   { name: 'watch', args: 'URL', group: 'Live app', text: 'Check a live app every 30 seconds', more: 'After three failed checks in a row, an incident opens and Clara looks for the cause one time. `proofcrew watch stop` ends it. With `--log`, five new error lines between two checks also count as a failed check.', example: 'proofcrew watch http://localhost:3000/health --log app.log', options: ['log'] },
   { name: 'setup', args: '', group: 'Setup', text: 'Guided setup: computer, AI, key and a small test', more: 'Asks one question at a time and shows every command before it runs. You can start it again at any time. In a Codespace or container where the locked room cannot start, it asks if you want to work without it.', example: 'proofcrew setup', options: [] },
   { name: 'doctor', args: '', group: 'Setup', text: 'Check this computer', more: 'Lists the AI tools that you can use, the crew for new projects, and every problem. The exit code is 1 when there is a problem.', example: 'proofcrew doctor', options: [] },
@@ -48,6 +51,7 @@ export const COMMANDS = Object.freeze([
   { name: 'key', args: '[NAME]', group: 'Setup', text: 'Save your OpenRouter key on this computer, or the key of a connected service', more: 'With a name, it changes the key of a service that you connected. The key stays hidden while you paste it. It is checked with OpenRouter before it is saved. A script can send the key through the standard input.', example: 'proofcrew key', options: [] },
   { name: 'try', args: '', group: 'Setup', text: 'Give your models tiny jobs, to see if they are good enough', more: 'Free models get one job, because their requests are limited. Other models get three. Plain code checks the result. The exit code is 1 when a job failed.', example: 'proofcrew try --ai ollama:qwen3.8:27b', options: [...CREW, 'no-sandbox'] },
   { name: 'docs', args: '', group: 'Setup', text: 'Open these docs. They also work offline', more: 'Writes the docs to `~/.proofcrew/docs.html` and opens the file.', example: 'proofcrew docs', options: [] },
+  { name: 'update', args: '[on|off]', group: 'Setup', text: 'Install the newest version', more: 'Shows what is new and asks for your yes. It does not work while a crew is working. The file is checked, and the old version comes back when the new one does not start. Your projects, keys and settings stay. `off` stops the daily look of the office for a new version, and `on` starts it again.', example: 'proofcrew update', options: ['yes'] },
   { name: 'explain', args: 'CODE', group: 'Setup', text: 'Explain an error code, for example PC301', more: 'Shows the cause and what to do, without internet.', example: 'proofcrew explain PC301', options: [] },
   { name: 'support', args: '', group: 'Setup', text: 'Write a file for support, without your code and without keys', more: 'The file has versions, settings, error codes and the last 200 events. It has no code, goal, chat or plan. Nothing is sent. You decide who gets it.', example: 'proofcrew support', options: [] },
   { name: 'skill', args: '', group: 'Setup', text: 'Add the /proofcrew command to Claude Code', more: 'Copies one file to `~/.claude/skills/proofcrew`. To remove it, delete that folder.', example: 'proofcrew skill', options: [] },
@@ -71,7 +75,11 @@ export const OPTION_INFO = Object.freeze({
   ask: { type: 'boolean', value: '', text: 'Show the plan and wait for your yes before building' },
   accept: { type: 'boolean', value: '', text: 'With start: ignore the project tests that block the work' },
   level: { type: 'string', value: 'basic', text: 'How much is done: basic, standard, complete or enterprise. Without it, complete' },
-  skip: { type: 'string', value: 'panel,compare', text: 'Stages to leave out: research, product, architecture, threats, design, attack, panel, compare, code, safety, kit, guides, exam' },
+  mode: { type: 'string', value: 'balanced', text: 'Which models work with Claude Code: fast, balanced, best or own. Without it, balanced' },
+  'step-ai': { type: 'string', value: 'STEP=TOOL:MODEL', text: 'The model for one step: plan, design, hard, code, repair, test, judge, review, exam or small. You can use it several times', multiple: true },
+  'no-extras': { type: 'boolean', value: '', text: 'Basic and Standard: only what you asked for, without the features that people expect' },
+  'no-kit': { type: 'boolean', value: '', text: 'Start without the design kit' },
+  skip: { type: 'string', value: 'panel,compare', text: 'Stages to leave out: research, product, architecture, threats, design, attack, panel, compare, code, screens, safety, kit, guides, exam' },
   with: { type: 'string', value: 'exam', text: 'Stages to add to the level, with the same names' },
   tools: { type: 'string', value: 'grafana,jira', text: 'Tools that you already work with. The crew fits the product to them' },
   change: { type: 'boolean', value: '', text: 'With access: ask for everything again' },
@@ -101,6 +109,7 @@ export const OPTION_INFO = Object.freeze({
   log: { type: 'string', value: 'FILE', text: 'With watch: read the log file of the app' },
   webhook: { type: 'string', value: 'URL', text: 'Also send news to Slack, Discord or ntfy.sh, for example to your phone' },
   'no-sandbox': { type: 'boolean', value: '', text: 'Turn off protection. Only inside a container or a virtual machine' },
+  yes: { type: 'boolean', value: '', text: 'With update: do not ask, for scripts' },
   help: { type: 'boolean', value: '', text: 'Show the help', short: 'h' },
   version: { type: 'boolean', value: '', text: 'Show the version', short: 'v' },
 });

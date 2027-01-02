@@ -2,6 +2,7 @@
 // Protection of the office server: a limit for the number of requests, a safe form for error answers, and a check of what comes in.
 import { fail, ProofCrewError } from './errors.js';
 import { levelSettings, stageList } from './stages.js';
+import { checkMode } from './brains.js';
 
 /** Lets short bursts through and slows down everything above a steady rate. */
 export class RateLimit {
@@ -33,8 +34,8 @@ export function publicError(error, requestId) {
 const MAX_TEXT = 8000;
 
 /**
- * @typedef {{ type: 'new', goal: string, name: string, budget: string, hours: string, level?: string, tools?: string, skip?: string, with?: string, ask: boolean } | { type: 'preview', on: boolean } | { type: 'back', n: number } | { type: 'change', text: string }} NewRequest
- * @typedef {NewRequest | { type: 'start' } | { type: 'stop' } | { type: 'accept' } | { type: 'try' } | { type: 'watch', url: string } | { type: 'open', dir: string } | { type: 'answer', id: string, text: string } | { type: 'risk', id: string, text: string } | { type: 'message' | 'ticket' | 'rule', text: string } | { type: 'settings', values: Record<string, unknown>, defaults: boolean }} OfficeRequest
+ * @typedef {{ type: 'new', goal: string, name: string, budget: string, hours: string, level?: string, tools?: string, skip?: string, with?: string, mode?: string, parallel?: string, skipExtras?: boolean, ask: boolean } | { type: 'preview', on: boolean } | { type: 'back', n: number } | { type: 'change', text: string }} NewRequest
+ * @typedef {NewRequest | { type: 'start' } | { type: 'stop' } | { type: 'accept' } | { type: 'try' } | { type: 'watch', url: string } | { type: 'open', dir: string } | { type: 'answer', id: string, text: string } | { type: 'risk', id: string, text: string } | { type: 'opinion', good: boolean, text: string } | { type: 'forget', kind: string } | { type: 'message' | 'ticket' | 'rule', text: string } | { type: 'settings', values: Record<string, unknown>, defaults: boolean }} OfficeRequest
  */
 
 /** Accepts only the known requests, with exactly the fields that they need. @param {string} body @returns {OfficeRequest} */
@@ -45,6 +46,8 @@ export function readRequest(body) {
   if (typeof data !== 'object' || data === null || Array.isArray(data) || !('type' in data)) throw fail('PC503', 'The request has no type.');
   const m = /** @type {Record<string, unknown>} */ (data);
   switch (m['type']) {
+    case 'opinion': return { type: 'opinion', good: m['good'] === true, text: typeof m['text'] === 'string' ? m['text'].slice(0, 1000) : '' };
+    case 'forget': if (typeof m['kind'] !== 'string') throw fail('PC106', 'This rule does not exist.'); return { type: 'forget', kind: m['kind'].slice(0, 40) };
     case 'start': case 'stop': case 'accept': case 'try': return { type: m['type'] };
     case 'watch': {
       const url = typeof m['url'] === 'string' ? m['url'].trim() : '';
@@ -69,10 +72,12 @@ export function readRequest(body) {
       const goal = word('goal', MAX_TEXT);
       if (goal.length < 8) throw fail('PC103', 'Write what the crew should build, in one sentence or more.');
       const level = word('level', 20), skip = word('skip', 200), more = word('with', 200), tools = word('tools', 600);
+      const mode = word('mode', 20), parallel = word('parallel', 2);
+      if (mode) checkMode(mode);
       if (level) levelSettings(level); // throws when it is wrong
       if (skip) stageList(skip, 'skip');
       if (more) stageList(more, 'with');
-      return { type: 'new', goal, name: word('name', 60), budget: word('budget', 8) || '20', hours: word('hours', 8) || '12', ...(level && { level }), ...(tools && { tools }), ...(skip && { skip }), ...(more && { with: more }), ask: m['ask'] === true };
+      return { type: 'new', goal, name: word('name', 60), budget: word('budget', 8) || '20', hours: word('hours', 8) || '12', ...(level && { level }), ...(mode && { mode }), ...(parallel && { parallel }), ...(m['extras'] === false && { skipExtras: true }), ...(tools && { tools }), ...(skip && { skip }), ...(more && { with: more }), ask: m['ask'] === true };
     }
     case 'message': case 'ticket': case 'change': case 'rule': {
       const text = typeof m['text'] === 'string' ? m['text'].trim() : '';

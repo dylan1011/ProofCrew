@@ -7,6 +7,7 @@
 | Packages | `registry.npmjs.org`, `*.npmjs.org`, `pypi.org`, `files.pythonhosted.org` |
 | OpenRouter | `openrouter.ai` |
 | Claude Code, Antigravity, Cortex Code, Codex, Cursor | See the network page of that tool |
+| Updates | The website of ProofCrew, one time a day and for `proofcrew update`. Switch the daily look off with `proofcrew update off` |
 | Office | `127.0.0.1` only. No port is open to other computers |
 
 ## Behind a company proxy

@@ -18,6 +18,7 @@ export const ENV = Object.freeze({
   PROOFCREW_WAIT_MS: { kind: 'number', min: 1, max: 86_400_000, fallback: '`600000` (10 minutes)', text: 'Pause before a model at its limit is asked again, in milliseconds.' },
   PROOFCREW_WATCH_MS: { kind: 'number', min: 1, max: 86_400_000, fallback: '`30000` (30 seconds)', text: 'Time between two checks of a live app, in milliseconds.' },
   PROOFCREW_OPENROUTER_URL: { kind: 'url', fallback: '`https://openrouter.ai/api`', text: 'Address of OpenRouter or of a company gateway that speaks the same language. Your key is sent there, so it must begin with `https://`. Only this computer may use `http://`.' },
+  PROOFCREW_SITE: { kind: 'url', fallback: 'the website of ProofCrew', text: 'Another website for `proofcrew update`, for example inside a company. The program that it offers is installed, so use only an address that you trust.' },
   PROOFCREW_CLAUDE_BIN: { kind: 'program', fallback: '`claude`', text: 'Another place for the Claude Code program.' },
   PROOFCREW_ANTIGRAVITY_BIN: { kind: 'program', fallback: '`agy`', text: 'Another place for the Antigravity program.' },
   PROOFCREW_CORTEX_BIN: { kind: 'program', fallback: '`cortex`', text: 'Another place for the Cortex Code program.' },
@@ -45,7 +46,7 @@ function problem(name, info, value) {
   let url;
   try { url = new URL(text); } catch { return `${name} is not an address.`; }
   if (!['http:', 'https:'].includes(url.protocol)) return `${name} must begin with https://`;
-  if (info.kind === 'url' && url.protocol === 'http:' && !LOCAL.includes(url.hostname)) return `${name} must begin with https://, because your key is sent there.`;
+  if (info.kind === 'url' && url.protocol === 'http:' && !LOCAL.includes(url.hostname)) return `${name} must begin with https://.`;
   return '';
 }
 
@@ -54,4 +55,26 @@ export function checkEnv(env = process.env) {
   const list = Object.entries(ENV).map(([name, info]) => (env[name] ? problem(name, info, env[name]) : '')).filter(Boolean);
   for (const name of Object.keys(env)) if (name.startsWith('PROOFCREW_') && !Object.hasOwn(ENV, name)) list.push(`${name} is not known. The names are ${Object.keys(ENV).filter((k) => k.startsWith('PROOFCREW_')).join(', ')}.`);
   if (list.length) throw fail('PC107', list.join('\n       '));
+}
+
+// Names and values that look like a sign-in. Agents run commands, and every command can read the environment.
+const PRIVATE_NAME = /TOKEN|SECRET|PASS(?:WORD|WD|PHRASE)?(?:_|$)|PASSWORD|CREDENTIAL|API_?KEY|(?:PRIVATE|ACCESS|SIGNING|ENCRYPTION|MASTER)_?KEY|_PAT$|^PG(?:PASS|SERVICE)|_DSN$|^(?:DATABASE|REDIS|MONGO\w*|POSTGRES\w*|MYSQL|AMQP|RABBITMQ)_UR[IL]$|CONNECTION_?STRING|COOKIE|WEBHOOK|^SSH_(?:AUTH_SOCK|AGENT_PID|ASKPASS)$|^GIT_ASKPASS$|^DOCKER_HOST$|^KUBECONFIG$|^DBUS_SESSION_BUS_ADDRESS$|^AWS_|^AZURE_/i;
+const PASSWORD_IN_ADDRESS = /^[a-z][a-z0-9+.-]*:\/\/[^\s/@]*:[^\s/@]+@/i;
+const PROXY = /^(?:https?|all)_proxy$/i; // without it, a company network has no internet
+
+/**
+ * The environment for an agent, without the sign-ins of the user. "keep" says which names the program needs for itself.
+ * @param {Readonly<Record<string, string | undefined>>} env @param {(name: string) => boolean} [keep] @returns {Record<string, string>}
+ */
+export function withoutSecrets(env, keep = () => false) {
+  /** @type {Record<string, string>} */
+  const out = {};
+  for (const [k, v] of Object.entries(env)) if (v !== undefined && (keep(k) || PROXY.test(k) || !(PRIVATE_NAME.test(k) || PASSWORD_IN_ADDRESS.test(v)))) out[k] = v;
+  return out;
+}
+
+/** What Claude Code needs to sign in, also through the cloud of a company. @param {Readonly<Record<string, string | undefined>>} env @returns {(name: string) => boolean} */
+export function claudeNeeds(env) {
+  const names = ['ANTHROPIC_', 'CLAUDE_', ...(env['CLAUDE_CODE_USE_BEDROCK'] ? ['AWS_'] : []), ...(env['CLAUDE_CODE_USE_VERTEX'] ? ['GOOGLE_', 'GCLOUD_', 'CLOUD_ML_', 'CLOUDSDK_'] : []), ...(env['CLAUDE_CODE_USE_FOUNDRY'] ? ['AZURE_'] : [])];
+  return (k) => names.some((n) => k.startsWith(n));
 }

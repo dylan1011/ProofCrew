@@ -62,7 +62,7 @@ export function Download() {
         </Tabs>
       </div>
       <div className="mt-8 grid gap-x-12 gap-y-6 lg:grid-cols-2">
-        <p className="text-mute"><b className="text-ink">Please know before you start.</b> No real AI model has finished a complete project with this version yet. It was tested on Linux only. The files for Windows and Mac were built and checked on Linux, but never opened on a real Windows or Mac. <a href={docHref('limits')} className="link">See everything that is not proved</a></p>
+        <p className="text-mute"><b className="text-ink">Please know before you start.</b> With a real AI model, only two very small projects were built until now, on a Mac. Most tests ran on Linux. The files for Windows and Mac were built and checked on Linux, but never opened on a real Windows or Mac. <a href={docHref('limits')} className="link">See everything that is not proved</a></p>
         <p className="text-mute"><b className="text-ink">Do not want to install anything?</b> Use the file for other Linux in a free GitHub Codespace. It is a computer in your browser. <a href={docHref('install')} className="link">Read how</a></p>
       </div>
     </section>

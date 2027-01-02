@@ -3,17 +3,18 @@
 ## Where it stands
 
 - Done: the complete way from a sentence to a report, the office, the docs, the website and the installers, all tested with a stand-in AI.
-- Not proved: a complete project with a real AI model, real Macs and Windows computers, and very long runs.
+- Proved with a real AI model on a real Mac: two very small products at the level Basic.
+- Not proved: the test lab and the exam with a real AI model, Windows computers, and very long runs.
 
 ## Next: go through the code part by part
 
-New features wait. Each part is read again, attacked, repaired and tested. A phase is finished when its mistakes have tests and `npm run check` passes.
+The new parts of the third phase (design kit, UI judge, code check, model for each step, tips, lessons) are built and tested with a stand-in AI. Each part is read again, attacked, repaired and tested. A phase is finished when its mistakes have tests and `npm run check` passes.
 
 | Phase | Part | State |
 |---|---|---|
 | 1 | Base: state, settings, errors, logs | Done in 0.20 |
-| 2 | Safety: locked room, keys, git | Next |
-| 3 | AI connection: models, cost, limits, tries | Open |
+| 2 | Safety: locked room, keys, git | Done in 0.21 |
+| 3 | AI connection: models, cost, limits, tries | Model choice and cost are built. The attacks are open |
 | 4 | Engine: plan, build, test, fix, release. Split `runner.js` | Open |
 | 5 | Departments: proof, risks, exam, reviews | Open |
 | 6 | Office: floor, board, sections | Open |

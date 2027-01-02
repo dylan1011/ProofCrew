@@ -2,6 +2,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import { closedRisks, closeRisk } from './risks.js';
 import { notNeeded } from './teams.js';
 import { exitsOf, recordsOf, risksOf, traceOf } from './trace.js';
@@ -13,7 +14,11 @@ import { needStates } from './access.js';
 import { CAPABILITIES, FIELDS_OF_WORK } from './capabilities.js';
 import { levelOf, stageInfo, stagesOf } from './stages.js';
 import { connections, keyFileOf, placeOf } from './connections.js';
-import { FREE_CREW, TOOLS } from './crew.js';
+import { crewOf, FREE_CREW, TOOLS } from './crew.js';
+import { MODES, moneyOf, STEPS } from './brains.js';
+import { addOpinion, dropLesson, lessonList } from './lessons.js';
+import { findBrowser } from './pictures.js';
+import { STYLES } from './design.js';
 import { checkpoints } from './checkpoints.js';
 import { changesOf, steps } from './git.js';
 import { openProduct } from './preview.js';
@@ -23,6 +28,7 @@ import { publicError, RateLimit, readRequest } from './guard.js';
 import { fail } from './errors.js';
 import { Logger } from './logger.js';
 import { addHouseRule, applySettings, checkSettings, defaultSettings, houseRules, readSettings, saveDefaults } from './settings.js';
+import { newerKnown } from './update.js';
 import { readWatch } from './watch.js';
 
 const IDLE_MS = 30 * 60_000;
@@ -50,6 +56,11 @@ function toolsHere() {
   return found;
 }
 
+// For the tips. The computer does not change while the office is open.
+const VERSION = JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+let computer = null;
+const computerHere = () => (computer ??= { memoryGb: Math.round(os.totalmem() / 1e8) / 10, browser: Boolean(findBrowser()) });
+
 const EMPTY = { status: 'lobby', bugs: [], tickets: [], meetings: [], notes: [], journal: [], accepted: [], guidance: [], active: {}, spent: 0, calls: 0, phase: 0, reason: '', updated: '', idea: '', plan: null };
 const crewDefaults = () => ({ budget: 20, hours: 12, sandbox: true, hosts: [], ...Object.fromEntries(Object.entries(FREE_CREW).map(([g, ai]) => [`${g}Ai`, ai])) });
 const NO_PLAN = { name: '', summary: '', stack: '', phases: [], checks: [], choices: [], run_command: '' };
@@ -66,7 +77,8 @@ export function view(dir, lobby = false) {
     name: plan.name, summary: plan.summary, status: realStatus(dir, s),
     live, reason, code: s.code ?? null, now, phase, phases: plan.phases.map((p) => p.title), spent, budget: config.budget,
     active: live ? active : {}, bugs: bugs.map(({ id, title, severity, status, found_by }) => ({ id, title, severity, status, found_by })),
-    tickets: tickets.map(({ id, text, status }) => ({ id, text, status })), chat: s.chat ?? [], kickoff: s.kickoff ?? null, ready: s.ready ?? null, exam: s.exam ?? null, grade: s.grade ?? null, on: stagesOf(config), level: levelOf(config), choice: { ...stageInfo(), start: { level: levelOf(defaultSettings()), on: stagesOf(defaultSettings()), simple: defaultSettings().simple === true } },
+    tickets: tickets.map(({ id, text, status }) => ({ id, text, status })), chat: s.chat ?? [], kickoff: s.kickoff ?? null, ready: s.ready ?? null, exam: s.exam ?? null, grade: s.grade ?? null, on: stagesOf(config), level: levelOf(config), choice: { ...stageInfo(), start: { level: levelOf(defaultSettings()), on: stagesOf(defaultSettings()), simple: defaultSettings().simple === true, mode: defaultSettings().mode ?? 'balanced', extras: defaultSettings().extras !== false, parallel: defaultSettings().parallel ?? 3 } },
+    looks: s.looks ?? null, check: s.check ?? null, firstTry: s.firstTry ?? [], kitStyle: s.kitStyle ? STYLES[s.kitStyle]?.name ?? '' : '', modes: MODES, steps: STEPS, noModel: config.noModel ?? [], money: moneyOf(config, crewOf(config)), lessons: lessonList(), newer: newerKnown(VERSION), computer: computerHere(),
     needs: needStates(dir, plan.needs ?? []), capabilities: (plan.capabilities ?? []).map((c) => ({ ...c, name: CAPABILITIES[c.id].name, area: FIELDS_OF_WORK[CAPABILITIES[c.id].area] })), kit: s.kit ?? null,
     // Where the running job stands, for the board. Only titles and owners leave the engine.
     job: s.job ? { phase: s.job.key.startsWith('phase-'), label: s.job.label, stage: s.job.stage, task: s.job.task, extra: ((s.job.stage === 'proof' ? s.job.proof : s.job.key.startsWith('phase-') ? s.job.changes : s.finish?.tasks) ?? []).map(({ title, owner }) => ({ title, owner })) } : null,
@@ -88,6 +100,8 @@ export function view(dir, lobby = false) {
 // One logo for the office and the docs. As a picture in the page it needs no request.
 const logo = () => fs.readFileSync(new URL('./logo.svg', import.meta.url), 'utf8').trim();
 export const withLogo = (html) => html.replaceAll('<!--LOGO-->', () => logo().replace('<svg ', '<svg class="mark" aria-hidden="true" ')).replace('/*ICON*/', () => `data:image/svg+xml,${encodeURIComponent(logo())}`);
+// The same advice as plain code in the page, without "export".
+export const tipsCode = () => `const tipsFor=(()=>{${fs.readFileSync(new URL('./tips.js', import.meta.url), 'utf8').replace(/^export /gm, '')};return tips})();`;
 const inline = (name, type) => `data:${type};base64,${fs.readFileSync(new URL(`./${name}`, import.meta.url), 'base64')}`;
 // The docs are one page without any outside files, so they also work offline and as a page on a website.
 export const docsPage = () => fs.readFileSync(new URL('./docs.html', import.meta.url), 'utf8').replace('/*FONT*/', () => inline('hanken.woff2', 'font/woff2')).replace('/*PHOTO*/', () => inline('floor.webp', 'image/webp'));
@@ -134,7 +148,7 @@ export function serveOffice(dir, { start, open, create, answer, back, accept, ch
   const token = crypto.randomBytes(24).toString('hex');
   const html = withLogo(fs.readFileSync(new URL('./office.html', import.meta.url), 'utf8'))
     .replace('/*LIVE*/false', 'true')
-    .replace('/*SCENE*/', () => fs.readFileSync(new URL('./scene.js', import.meta.url), 'utf8'))
+    .replace('/*SCENE*/', () => fs.readFileSync(new URL('./scene.js', import.meta.url), 'utf8')).replace('/*TIPS*/', tipsCode)
     .replace('/*FONT*/', () => inline('hanken.woff2', 'font/woff2')).replace('/*HEAD*/', () => inline('gabarito.woff2', 'font/woff2')).replace('/*MONO*/', () => inline('jetbrains.woff2', 'font/woff2'));
   let last = Date.now();
   const events = new Logger(dir);
@@ -203,7 +217,7 @@ export function serveOffice(dir, { start, open, create, answer, back, accept, ch
       try {
         const m = readRequest(Buffer.concat(parts).toString('utf8'));
         if (m.type === 'new') return send(200, { ok: true, url: await create(m) });
-        if (isLobby && !['open', 'settings', 'rule', 'try'].includes(m.type)) throw fail('PC301', 'Open a project first.');
+        if (isLobby && !['open', 'settings', 'rule', 'try', 'forget'].includes(m.type)) throw fail('PC301', 'Open a project first.');
         if (m.type === 'start') start();
         else if (m.type === 'accept') {
           if (loadState(dir)?.status !== 'blocked') throw fail('PC104', 'This is only possible when failing project tests stopped the crew.');
@@ -212,6 +226,8 @@ export function serveOffice(dir, { start, open, create, answer, back, accept, ch
         else if (m.type === 'answer') answer(m.id, m.text);
         else if (m.type === 'risk') { const s = loadState(dir); if (!s) throw fail('PC301', 'Open a project first.'); closeRisk(dir, s, m.id, m.text); }
         else if (m.type === 'rule') addHouseRule(m.text);
+        else if (m.type === 'opinion') addOpinion(m.good, m.text);
+        else if (m.type === 'forget') dropLesson(m.kind);
         else if (m.type === 'try') tryModels(test);
         else if (m.type === 'watch') await watchApp(m.url);
         else if (m.type === 'preview') { if (m.on) void tryProduct(dir); else await trying.product?.stop(); }

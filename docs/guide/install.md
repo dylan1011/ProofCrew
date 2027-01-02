@@ -10,14 +10,14 @@ The download page finds the right file for your computer. You do the setup one t
 
 You need Windows 11, or Windows 10 with version 2004 or newer.
 
-1. Open `ProofCrew-Setup-0.20.0.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
+1. Open `ProofCrew-Setup-0.21.0.exe`. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
 2. Answer yes to its questions. It prepares WSL2, the small Linux inside Windows, and installs ProofCrew in it.
 3. If WSL2 is new on your computer, restart one time. Then open **ProofCrew** from the Start menu.
 
 It opens the setup, and later the office. Keep its window open while the crew works. To check the file first, run this in PowerShell:
 
 ```powershell
-Get-FileHash .\ProofCrew-Setup-0.20.0.exe
+Get-FileHash .\ProofCrew-Setup-0.21.0.exe
 ```
 
 In the next pages, run the commands in **Ubuntu** from the Start menu.
@@ -26,14 +26,14 @@ In the next pages, run the commands in **Ubuntu** from the Start menu.
 
 You need macOS 12 or newer, and [Node.js](https://nodejs.org) 18 or newer.
 
-1. Open `ProofCrew-0.20.0-mac.zip`, and move **ProofCrew** to your Applications folder.
+1. Open `ProofCrew-0.21.0-mac.zip`, and move **ProofCrew** to your Applications folder.
 2. Open it. If macOS cannot check the app, open **System Settings**, then **Privacy & Security**, and choose **Open Anyway**.
 3. The setup opens in the Terminal. When it is finished, open **ProofCrew** again to see the office.
 
 To check the file first:
 
 ```sh
-shasum -a 256 ProofCrew-0.20.0-mac.zip
+shasum -a 256 ProofCrew-0.21.0-mac.zip
 ```
 
 The setup window also shows how to use the command `proofcrew` in every Terminal. If Git is missing, run `xcode-select --install`.
@@ -43,7 +43,7 @@ The setup window also shows how to use the command `proofcrew` in every Terminal
 Run this in the folder with the file. It also installs Node.js, npm, Git and the two programs for the sandbox:
 
 ```sh
-sudo apt install ./proofcrew_0.20.0_all.deb
+sudo apt install ./proofcrew_0.21.0_all.deb
 ```
 
 Ubuntu 22.04 is too old for this file, because its Node.js is too old. Install Node.js 18 or newer first.
@@ -61,7 +61,7 @@ sudo apt-get update && sudo apt-get install -y bubblewrap socat
 Then, with Node.js 18 or newer:
 
 ```sh
-npm install -g ./proofcrew-0.20.0.tgz
+npm install -g ./proofcrew-0.21.0.tgz
 ```
 
 If npm says `EACCES`, your Node.js belongs to the system. Write `sudo` before `npm`. A Codespace stops after 30 minutes without activity, see [Work while you are away](while-away.md#in-a-codespace).
@@ -74,7 +74,7 @@ You need about 1 GB of free disk space. [Local models](free-and-local.md) need m
 proofcrew --version
 ```
 
-You should see `0.20.0`.
+You should see `0.21.0`.
 
 ## Step 3: Run the setup
 

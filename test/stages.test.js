@@ -32,7 +32,7 @@ test('levels: more level means more jobs, and old projects keep their meaning', 
   assert.deepEqual([stageOn({}, 'compare'), stageOn({ simple: true }, 'compare'), stageOn({ simple: true }, 'exam'), stageOn({ simple: true, compare: true }, 'compare')], [true, false, true, true]);
   const plan = { has_ui: true, phases: [{ tasks: [{ owner: 'frontend' }], testers: ['unit'] }, { tasks: [{ owner: 'backend' }], testers: ['api'] }] };
   const jobs = ['basic', 'standard', 'complete'].map((l) => total(jobsOf(levelSettings(l), plan)));
-  assert.ok(jobs[0] === 3 && jobs[0] < jobs[1] && jobs[1] < jobs[2], String(jobs));
+  assert.ok(jobs[0] === 4 && jobs[0] < jobs[1] && jobs[1] < jobs[2], String(jobs));
   assert.deepEqual(testersFor(levelSettings('basic'), plan, 1), []);
   assert.deepEqual(testersFor({ ...levelSettings('basic'), brutal: true }, plan, 1), [], 'brutal cannot switch on what is off');
   assert.ok(total(usualJobs().enterprise) > total(usualJobs().full));
@@ -58,7 +58,7 @@ test('basic: planned, built and checked, but no other AI job is paid, and the re
 test('single stages: --with and --skip, and wrong names are refused', async () => {
   const p = crew();
   for (const bad of [['--skip', 'tests'], ['--with', ''], ['--level', 'max'], ['--skip', 'exam', '--with', 'exam'], ['--tools', 'x;rm -rf']]) assert.match(p.cmd('plan', 'an adder', '--ai', 'claude', ...bad).out, /PC106/, String(bad));
-  const r = p.cmd('plan', 'an adder', '--ai', 'claude', '--level', 'basic', '--with', 'exam,attack', '--skip', 'safety', '--tools', 'Grafana, Jira', ...box);
+  const r = p.cmd('plan', 'an adder', '--ai', 'claude', '--level', 'basic', '--with', 'exam,attack', '--skip', 'safety,screens', '--tools', 'Grafana, Jira', ...box);
   assert.equal(r.code, 0, r.out);
   assert.deepEqual(STAGE_NAMES.filter((x) => stageOn(p.state().config, x)), ['attack', 'exam']);
   assert.deepEqual(p.state().config.tools, ['Grafana', 'Jira']);

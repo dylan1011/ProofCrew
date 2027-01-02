@@ -3,30 +3,36 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { callAgent, canWrite, toolProblem } from './agents.js';
+import { brainOf, moneyOf, stepOf } from './brains.js';
 import { aiName, crewOf, groupOf, onThisComputer, split } from './crew.js';
+import { examplePictures, hasOwnLook, installKit, KIT_DIR, kitCss, STYLES } from './design.js';
 import { fail } from './errors.js';
 import { runProjectCommand, keepAwake, notify } from './exec.js';
 import * as git from './git.js';
 import { Logger } from './logger.js';
-import { LEVEL, ROLES, SCHEMAS } from './prompts.js';
+import { dislikes, learn, lessonRules } from './lessons.js';
+import { JUDGE, LEVEL, ROLES, SCHEMAS } from './prompts.js';
+import { CHECK_FILE, findingText, KINDS, selfCheck } from './selfcheck.js';
 import { completeState, log, paths, readMessages, rememberChildren, removeMessages, saveState, stopLeftovers, stopRequested, takeLock } from './state.js';
 import { applySettings, checkSettings } from './settings.js';
 import { saveCheckpoint } from './checkpoints.js';
 import { takePictures } from './pictures.js';
-import { auditPackages, findSecrets } from './safety.js';
+import { auditPackages, findSecrets, keysInHistory } from './safety.js';
 import { tell } from './tell.js';
 import { houseRules } from './settings.js';
 import { LAST_STEPS, levelOf, panelFor, stageOn, STAGES, stagesOf, testersFor } from './stages.js';
 import { cleanNeeds, needsForCrew, needStates } from './access.js';
 import { asked, capabilityList, capabilityProblems, CAPABILITIES, kitProblems } from './capabilities.js';
 import { AREAS, findLeftovers, GUIDES, missingGuides, planProblems } from './quality.js';
-import { PEOPLE, TEAMS, full, inTeam } from './teams.js';
+import { BUILDERS, PANEL, PEOPLE, TEAMS, full, inTeam } from './teams.js';
 import { closedRisks } from './risks.js';
 import { decisionFile, exitsOf, findProofs, mayWrite, recordsOf, risksOf, traceOf, uncovered, unprovedDangers, wishes } from './trace.js';
 
 const MAX_FIXES = 3;
 const MAX_EXAMS = 2;
-const ROUNDS = { compare: 2, code: 2, safety: 2, kit: 2, guides: 2 }; // how often each finishing step may send work back
+const CLEAN_ROUNDS = 2;
+const ROUNDS = { compare: 2, code: 2, screens: 3, // two repairs, and a last look
+  safety: 2, kit: 2, guides: 2 }; // how often each finishing step may send work back
 const MAX_TASKS = 6;
 const MAX_PICTURES = 64;
 const MIN_USD = 0.25;
@@ -34,6 +40,8 @@ const CHAT_USD = 2; // at most this is kept free, so the user gets an answer in 
 const WAIT_MS = Number(process.env.PROOFCREW_WAIT_MS) || 10 * 60_000;
 const INTERPRETER = { '.mjs': 'node', '.js': 'node', '.py': 'python3', '.sh': 'bash' };
 const BUG = 42;
+// People who make or judge screens. The others do not get the design in every job.
+const SCREEN_PEOPLE = new Set(['commander', 'designer', 'frontend', 'writer', 'backoffice', 'mobileapp', 'medic', 'scout', 'ui', 'accessibility', ...PANEL]);
 const ROOM = path.join(os.tmpdir(), 'proofcrew-room-');
 
 class Halt extends Error {
@@ -137,10 +145,13 @@ export class Runner {
   }
 
   // Calls one agent. Waits through usage limits, retries short failures, and enforces file rules.
-  async agent(role, prompt, { dir = this.dir, share = 1, as = role, doing = '', ai } = {}) {
+  async agent(role, prompt, { dir = this.dir, share = 1, as = role, doing = '', ai, group = groupOf(as), hard = false } = {}) {
     const guard = canWrite(role) && dir === this.dir;
     const base = guard ? git.head(dir) : null;
     this.busy(as, doing || this.state.now);
+    // The same checks that run after the job, as a file that the developer can start.
+    // An old one is deleted first, because an agent could have left a link there that leads out of the project.
+    if (BUILDERS.includes(role) || role === 'medic') { fs.rmSync(path.join(dir, CHECK_FILE), { recursive: true, force: true }); fs.copyFileSync(new URL('./selfcheck.js', import.meta.url), path.join(dir, CHECK_FILE), fs.constants.COPYFILE_EXCL); }
     try {
       const used = new Set();
       for (let failures = 0, limit = 3, waiting = false, hint = ''; ;) {
@@ -152,7 +163,7 @@ export class Runner {
         this.reserved += maxUsd;
         const began = Date.now();
         const r = await callAgent({
-          dir, role, rolePrompt: `${ROLES[role]}\n- Your name is ${PEOPLE[as].name}. Colleagues: ${Object.keys(PEOPLE).map((k) => `${k} = ${full(k)}`).join(', ')}.`, schema: SCHEMAS[role], prompt: hint ? `${prompt}\n\n# Your last try failed\n${hint}\nWork in small steps, and finish by giving the report in the asked form.` : prompt, config: this.state.config, maxUsd, as, ai, project: this.dir, ...this.hooks,
+          dir, role, rolePrompt: `${ROLES[role]}\n- Your name is ${PEOPLE[as].name}. Colleagues: ${Object.keys(PEOPLE).map((k) => `${k} = ${full(k)}`).join(', ')}.`, schema: SCHEMAS[role], prompt: hint ? `${prompt}\n\n# Your last try failed\n${hint}\nWork in small steps, and finish by giving the report in the asked form.` : prompt, config: this.state.config, maxUsd, as, ai: ai ?? brainOf(this.state.config, stepOf(role, hard), crewOf(this.state.config)[group]), project: this.dir, ...this.hooks,
         }).finally(() => { this.reserved -= maxUsd; });
         this.state.spent += r.cost;
         this.state.costs[as] = (this.state.costs[as] ?? 0) + r.cost;
@@ -168,6 +179,13 @@ export class Runner {
         if (r.ok) return r.data;
         if (r.kind === 'stopped') throw new Halt('stopped', 'PC407', 'Stopped by you.');
         used.add(r.ai);
+        // A model from a ready choice that this account does not have. The normal model of the tool does the job.
+        const wish = crewOf(this.state.config)[group];
+        if (r.kind === 'auth' && !ai && r.ai !== wish && !Object.values(this.state.config.steps ?? {}).includes(r.ai)) {
+          this.state.config.noModel = [...new Set([...(this.state.config.noModel ?? []), split(r.ai).model])];
+          this.say('clerk', `${aiName(r.ai)} cannot be used with your account, so ${aiName(wish)} does these steps. ${r.message.slice(0, 120)}`);
+          continue;
+        }
         if (r.kind === 'auth') {
           const next = this.substitute(used, true);
           if (next) { this.say('clerk', `${aiName(r.ai)} cannot be used now, so ${aiName(next)} does this job. ${r.message.slice(0, 160)}`); ai = next; continue; }
@@ -235,13 +253,15 @@ export class Runner {
     // The points of this phase, and every danger for the people who attack.
     const now = new Set(whole?.phases[phase]?.tasks.flatMap((t) => t.covers ?? [])), all = ['security', 'recovery', 'commander', 'referee'].includes(who);
     const points = whole ? wishes(this.state).filter((w) => now.has(w.id) || (all && w.kind !== 'requirement')) : [];
-    const plan = whole && { ...whole, needs: undefined, phases: whole.phases.map((p, i) => (i === phase ? p : small ? { title: p.title, goal: p.goal } : { title: p.title, goal: p.goal, acceptance: p.acceptance })) };
+    const plan = whole && { ...whole, needs: undefined, choices: BUILDERS.includes(who) || who === 'commander' ? whole.choices : undefined, phases: whole.phases.map((p, i) => (i === phase ? p : small ? { title: p.title, goal: p.goal } : { title: p.title, goal: p.goal, acceptance: p.acceptance })) };
     const house = houseRules(), own = projectRules(this.dir, this.state.base);
-    const notes = handover.slice(small ? -3 : -8);
-    return [`# Idea\n${idea}`, plan ? `# Approved plan\n${JSON.stringify(plan, null, small ? 0 : 2)}` : '# Plan\nIt is being written now.',
+    const notes = handover.slice(small ? -3 : -5), screens = SCREEN_PEOPLE.has(who), learned = BUILDERS.includes(who) ? lessonRules(screens) : [];
+    return [`# Idea\n${idea}`, plan ? `# Approved plan\n${JSON.stringify(plan)}` : '# Plan\nIt is being written now.',
       this.state.architecture?.structure && whole && `# Structure of the system, by Anton (Architect)\n${this.state.architecture.structure}`,
       points.length && `# Numbered points that count now\n${points.map((w) => `- ${w.id}${w.must ? ' (important)' : ''}: ${w.text}${w.kind === 'danger' ? `. Defence: ${w.more}` : ''}. Proof: ${w.check}`).join('\n')}`,
-      design && `# Design\n${JSON.stringify(design, null, 2)}`,
+      design && screens && `# Design\n${JSON.stringify(design)}`,
+      this.state.kitStyle && screens && `# Design kit\nThis product uses the design kit "${STYLES[this.state.kitStyle].name}" in the folder ${KIT_DIR}/. Read ${KIT_DIR}/README.md before you touch a screen. The colors, sizes and parts in it are decided.`,
+      learned.length && `# Mistakes that came back in the last projects of this user\n${learned.map((l) => `- ${l}`).join('\n')}`,
       guidance.length && `# Rules by the user (newest last, these win over the plan)\n${guidance.map((g) => `- ${g}`).join('\n')}`,
       this.state.config.tools?.length && `# Tools that the user already works with. Fit to them where it makes sense\n${this.state.config.tools.join(', ')}`,
       whole?.needs?.length && `# From the user\n${needsForCrew(this.dir, whole.needs)}`,
@@ -463,7 +483,10 @@ export class Runner {
   async prove(who, room, file) {
     if (!/^proofcrew-tests\/[\w.-]+$/.test(file) || !INTERPRETER[path.extname(file)]) return { problem: 'the test file has a wrong name or place' };
     const from = path.join(room, file);
-    if (!fs.existsSync(from) || !fs.lstatSync(from).isFile()) return { problem: 'the test file does not exist' };
+    // Neither the file nor its folder may be a link, because it would lead out of the room.
+    if (!fs.lstatSync(from, { throwIfNoEntry: false })?.isFile() || !fs.lstatSync(path.dirname(from)).isDirectory()) return { problem: 'the test file does not exist' };
+    const folder = fs.lstatSync(path.join(this.dir, git.ATTACK_DIR), { throwIfNoEntry: false });
+    if (folder && !folder.isDirectory()) return { problem: `the folder ${git.ATTACK_DIR} is not a normal folder` };
     const base = path.basename(file);
     let name = `${git.ATTACK_DIR}/${who}-${base}`;
     for (let i = 2; fs.existsSync(path.join(this.dir, name)); i++) name = `${git.ATTACK_DIR}/${who}-${i}-${base}`;
@@ -501,7 +524,7 @@ export class Runner {
 
   async buildAlone(task, name) {
     this.say(task.owner, `${name}: building "${task.title}"`);
-    this.remember(task.owner, task.title, await this.agent(task.owner, this.taskPrompt(task), { doing: `Building "${task.title}"` }));
+    this.remember(task.owner, task.title, await this.agent(task.owner, this.taskPrompt(task), { hard: task.hard === true, doing: `Building "${task.title}"` }));
     git.commit(this.dir, `${name}: ${task.title}`);
   }
 
@@ -519,7 +542,7 @@ export class Runner {
         const others = group.filter((t) => t !== task).map((t) => `- ${full(t.owner)}: ${t.title}\n${t.details}`).join('\n');
         this.say(who, `${name}: building "${task.title}"`);
         const r = await this.agent(who, this.taskPrompt(task, `\n\n# Colleagues who are building at the same moment\n${others}\n\nDo not build their parts and do not install packages. Keep to the shared names in the plan, so the parts fit together.`),
-          { dir: room, share, doing: `Building "${task.title}" together with ${s.together.filter((x) => x !== who).map(full).join(' and ')}` });
+          { dir: room, share, hard: task.hard === true, doing: `Building "${task.title}" together with ${s.together.filter((x) => x !== who).map(full).join(' and ')}` });
         this.remember(who, task.title, r);
         parts.set(who, git.patchFrom(room, base));
       });
@@ -571,6 +594,19 @@ export class Runner {
     if (job.stage === 'proof') {
       if (!job.proof) { job.proof = this.missingProof(tasks); this.save(); }
       await this.buildTasks(job.proof, label, 'proof');
+      job.stage = 'clean';
+      this.save();
+    }
+    // Plain code looks for careless work. Only what it finds costs a job, and only two times.
+    if (job.stage === 'clean') {
+      for (job.looks ??= /^(?:phase-|TICKET)/.test(key) ? 0 : CLEAN_ROUNDS; job.looks < CLEAN_ROUNDS;) {
+        if (!job.clean) { job.clean = this.cleanTasks(tasks, job.looks === 0 && key.startsWith('phase-')); this.save(); }
+        if (!job.clean.length) break;
+        await this.buildTasks(job.clean, label, 'clean up');
+        job.clean = null;
+        job.looks += 1;
+        this.save();
+      }
       job.stage = panel.length ? 'panel' : 'attack';
       this.save();
     }
@@ -600,6 +636,36 @@ export class Runner {
     if (wishes(s).length) s.proofs = findProofs(git.files(this.dir), (f) => { const full = path.join(this.dir, f), stat = fs.lstatSync(full, { throwIfNoEntry: false }); return stat?.isFile() && stat.size < 500_000 ? fs.readFileSync(full, 'utf8') : ''; });
   }
 
+  // The kit must stay as it is, or every screen could look different again. Putting it back needs no agent.
+  keepKit() {
+    const s = this.state, file = path.join(this.dir, KIT_DIR, 'kit.css');
+    if (!s.kitStyle || (fs.lstatSync(file, { throwIfNoEntry: false })?.isFile() && fs.readFileSync(file, 'utf8') === kitCss(s.kitStyle))) return;
+    if (installKit(this.dir, s.kitStyle, true)) { git.commit(this.dir, 'Design kit put back'); this.say('clerk', 'Put the design kit back, because somebody changed it'); }
+  }
+
+  // The same checks as in proofcrew-check.mjs, made by our own copy. Files that the user had before are not judged.
+  lookAtCode() {
+    this.keepKit();
+    const r = selfCheck(this.dir, git.changedFiles(this.dir, this.state.base)), started = [this.state.plan.run_command, ...this.state.plan.checks.map((c) => c.command)].join(' ');
+    r.findings = r.findings.filter((f) => f.kind !== 'unused file' || !started.includes(path.basename(f.file))); // the file that starts the product
+    this.state.check = { at: new Date().toISOString(), version: git.head(this.dir), findings: r.findings.slice(0, 60), kept: r.kept.slice(0, 60) };
+    return r.findings;
+  }
+
+  cleanTasks(tasks, first) {
+    const s = this.state, found = this.lookAtCode();
+    if (first) s.firstTry = [...s.firstTry, { phase: s.phase + 1, kinds: [...new Set(found.map((f) => f.kind))] }];
+    if (!found.length) { if (first) this.say('clerk', 'The code check is good on the first try'); return []; }
+    // One or two small places are not worth a job. They stay in the report, and the code review sees them.
+    const before = s.job.found ?? Infinity, worth = found.some((f) => KINDS[f.kind]?.hard || f.kind === 'kit not used') || found.length >= 3;
+    s.job.found = found.length;
+    if (!worth || found.length >= before) { this.say('clerk', `The code check shows ${found.length} place(s). ${worth ? 'The repair did not help, so nobody tries it again' : 'They are small, so they wait for the code review'}`); return []; }
+    const screens = found.filter((f) => KINDS[f.kind]?.who === 'screen').length, builders = tasks.map((t) => t.owner);
+    const owner = screens * 2 >= found.length ? builders.find((b) => b === 'frontend') ?? 'frontend' : builders[0] ?? 'backend';
+    this.say('clerk', `The code check found ${found.length} place(s): ${[...new Set(found.map((f) => f.kind))].join(', ')}. ${full(owner)} repairs them`);
+    return [{ title: 'Repair what the code check found', owner, together: false, hard: false, details: `A program found these places:\n${findingText(found.slice(0, 40))}\n\nOpen only these files. Keep the behaviour as it is. When a place is right as it is, write the comment "proofcrew-ok: " with the reason in the line before. The user reads every such reason.` }];
+  }
+
   missingProof(tasks) {
     this.lookForProof();
     const s = this.state, ids = new Set(tasks.flatMap((t) => t.covers ?? []));
@@ -611,11 +677,22 @@ export class Runner {
     return [{ title: 'Prove the missing points', owner, together: false, covers: missing.map((w) => w.id), details: `A program found no test for these points:\n${missing.map((w) => `- ${w.id}: ${w.text}. Proof: ${w.check}`).join('\n')}\n\nCheck that each one really works, repair it when it does not, and write a real test with the number at the start of its name.` }];
   }
 
+  // A new product with screens starts with the design kit. A project that already has a look keeps it.
+  giveKit() {
+    const s = this.state;
+    if (s.kitStyle || !s.plan.has_ui || s.config.designKit === false || hasOwnLook(git.files(this.dir))) return;
+    const style = Object.hasOwn(STYLES, s.plan.style ?? '') ? s.plan.style : 'clear';
+    if (!installKit(this.dir, style)) { this.say('clerk', `The folder ${KIT_DIR} is already in use, so the design kit stays out`); return; }
+    s.kitStyle = style;
+    git.commit(this.dir, `Design kit: ${STYLES[style].name}`);
+    this.say('designer', `The product gets the design kit "${STYLES[style].name}": ${STYLES[style].text}`);
+  }
+
   async build() {
     const s = this.state;
     const { phases } = s.plan;
     if (stageOn(s.config, 'exam') && !s.exam) await this.writeExam();
-    if (s.phase === 0 && !s.job) await this.checkHandover();
+    if (s.phase === 0 && !s.job) { await this.checkHandover(); this.giveKit(); }
     while (s.phase < phases.length) {
       const phase = phases[s.phase];
       const testers = testersFor(s.config, s.plan, s.phase), panel = panelFor(s.config, s.plan, s.phase);
@@ -659,14 +736,14 @@ export class Runner {
   async planSafety() {
     const s = this.state, base = `# Idea\n${s.idea}\n\n# Finished means\n${JSON.stringify(s.brief?.requirements ?? s.research?.expected ?? [])}\n\n# Architecture\n${s.architecture ? JSON.stringify({ structure: s.architecture.structure, decisions: s.architecture.decisions }) : 'Not decided yet'}`;
     this.say('protection', 'Listing the dangers before the first line of code');
-    const ask = () => this.agent('threats', base, { as: 'protection', ai: crewOf(s.config).test, doing: 'Listing how somebody could attack the product' });
+    const ask = () => this.agent('threats', base, { as: 'protection', group: 'test', doing: 'Listing how somebody could attack the product' });
     let r = await ask();
     if (!r.threats?.length) r = await ask();
     if (!r.threats?.length) throw new Halt('paused', 'PC408', 'The security engineer gave no list of dangers, so no code was started.');
     s.threats = r.threats.slice(0, 15).map((t, n) => ({ id: `SEC-${n + 1}`, ...t }));
     if (!r.personal_data) { s.privacy = []; return; }
     this.say('privacy', 'Setting the rules for personal data');
-    const d = await this.agent('privacyplan', `${base}\n\n# Dangers\n${JSON.stringify(s.threats)}`, { as: 'privacy', ai: crewOf(s.config).test, doing: 'Setting the rules for personal data' });
+    const d = await this.agent('privacyplan', `${base}\n\n# Dangers\n${JSON.stringify(s.threats)}`, { as: 'privacy', group: 'test', doing: 'Setting the rules for personal data' });
     s.privacy = d.duties.slice(0, 15).map((x, n) => ({ id: `PRIV-${n + 1}`, ...x }));
   }
 
@@ -684,7 +761,7 @@ export class Runner {
     const s = this.state;
     s.finish ??= { step: 'compare', round: 1, tasks: null };
     const f = s.finish;
-    const steps = { compare: ['Comparison', () => this.compare()], code: ['Code review', () => this.reviewCode()], safety: ['Safety check', () => this.checkSafety()], kit: ['Tool files', () => this.checkKit()], guides: ['Instructions', () => this.writeGuides()] };
+    const steps = { compare: ['Comparison', () => this.compare()], code: ['Code review', () => this.reviewCode()], screens: ['UI judge', () => this.judgeScreens()], safety: ['Safety check', () => this.checkSafety()], kit: ['Tool files', () => this.checkKit()], guides: ['Instructions', () => this.writeGuides()] };
     // A step can be switched off or on during the work, so the finished ones are remembered.
     f.done ??= f.step === 'done' ? [...LAST_STEPS] : LAST_STEPS.slice(0, LAST_STEPS.indexOf(f.step));
     const next = () => LAST_STEPS.find((x) => !f.done.includes(x) && stageOn(s.config, x)) ?? 'done';
@@ -694,7 +771,7 @@ export class Runner {
       if (!f.tasks) { f.tasks = await look(); this.save(); }
       const label = `${title} ${f.round}`;
       if (f.tasks.length) {
-        const testers = f.step === 'compare' ? ['integration', 'security', ...(s.plan.has_ui ? ['ui'] : [])] : ['guides', 'kit'].includes(f.step) ? [] : ['integration'];
+        const testers = f.step === 'compare' ? ['integration', 'security', ...(s.plan.has_ui ? ['ui'] : [])] : ['guides', 'kit', 'screens'].includes(f.step) ? [] : ['integration'];
         await this.deliver(`${f.step}-${f.round}`, { label: `${title} ${f.round}`, title, tasks: f.tasks, testers, promised: f.tasks.map((t) => t.title) });
       }
       const again = f.tasks.length > 0 && f.round < ROUNDS[f.step];
@@ -703,7 +780,7 @@ export class Runner {
       this.save();
       saveCheckpoint(this.dir, s, label);
     }
-    if (stageOn(s.config, 'safety')) s.secrets = findSecrets(this.dir, git.files(this.dir));
+    if (stageOn(s.config, 'safety')) this.lookForKeys();
     if (stageOn(s.config, 'code')) s.leftovers = findLeftovers(this.dir, git.files(this.dir));
     if (stageOn(s.config, 'kit')) s.kit = kitProblems(this.dir, git.files(this.dir), s.plan);
     if (stageOn(s.config, 'guides')) s.noGuides = missingGuides(this.dir);
@@ -722,7 +799,7 @@ export class Runner {
     const problem = await this.inCopies(['scout'], async (who, room) => {
       this.say(who, `Comparing the product with ${s.research?.products?.map((p) => p.name).join(', ') || 'other products of this kind'}`);
       r = await this.agent('analyst', `${this.brief()}\n\n# Research from the beginning\n${JSON.stringify(s.research)}\n\n# Areas\n${JSON.stringify(AREAS, null, 2)}\n\n# Start command\n${s.plan.run_command}\n\n# Gaps found before (check if they are closed)\n${JSON.stringify(s.comparison?.gaps ?? [])}${this.showPictures(room)}`,
-        { dir: room, as: 'scout', ai: crewOf(s.config).review, doing: 'Comparing the product with professional ones' });
+        { dir: room, as: 'scout', group: 'review', doing: 'Comparing the product with professional ones' });
     });
     if (problem) throw problem;
     const must = r.gaps.filter((g) => g.weight === 'must');
@@ -738,7 +815,7 @@ export class Runner {
     const s = this.state;
     const leftovers = findLeftovers(this.dir, git.files(this.dir));
     this.say('referee', `Reading the code${leftovers.length ? `. ${leftovers.length} suspicious place(s) were found before` : ''}`);
-    const r = await this.agent('codereviewer', `${this.brief()}\n\n# Suspicious places, found by a program\n${leftovers.slice(0, 60).map((l) => `- ${l.file}:${l.line} (${l.kind}) ${l.text}`).join('\n') || 'none'}`, { as: 'referee', ai: crewOf(s.config).test, doing: 'Reviewing the code' });
+    const r = await this.agent('codereviewer', `${this.brief()}\n\n# Suspicious places, found by a program\n${leftovers.slice(0, 60).map((l) => `- ${l.file}:${l.line} (${l.kind}) ${l.text}`).join('\n') || 'none'}`, { as: 'referee', group: 'test', doing: 'Reviewing the code' });
     s.codeReview = { at: new Date().toISOString(), round: s.finish.round, summary: r.summary, findings: r.findings };
     const now = r.findings.filter((f) => f.weight === 'high');
     this.say('referee', `${r.findings.length} finding(s) in the code, ${now.length} must be repaired now`);
@@ -746,13 +823,52 @@ export class Runner {
     return this.toTasks(now.map((f) => ({ ...f, title: `Clean up: ${f.title}`, problem: `${f.file}: ${f.problem}` })), 'Keep the behaviour exactly as it is.');
   }
 
+  // One look at the real screens, next to a finished example. The questions are exact, every answer needs a picture, and
+  // plain code counts. After two repairs the third look only decides.
+  async judgeScreens() {
+    const s = this.state, round = s.finish.round;
+    if (!s.plan.has_ui) return [];
+    await this.photograph(`UI judge ${round}`);
+    const now = (s.pictures ?? []).filter((p) => p.where === s.photos?.where);
+    if (!now.length) { s.looks = { at: new Date().toISOString(), round, checked: false, problem: s.photos?.problem || 'There are no pictures.', answers: [] }; this.say('look', `Nobody could judge the screens. ${s.looks.problem.split('\n')[0]}`); return []; }
+    const examples = examplePictures(s.kitStyle ?? 'clear').map((f) => ({ from: f, name: `example-${path.basename(f.pathname)}` })), before = dislikes();
+    let r;
+    const problem = await this.inCopies(['look'], async (who, room) => {
+      const list = this.showPictures(room);
+      for (const e of examples) fs.copyFileSync(e.from, path.join(room, 'proofcrew-pictures', e.name));
+      this.say(who, `UI judge, look ${round}: ${now.length} picture(s)`);
+      r = await this.agent('judge', `# What the user asked for\n${s.idea}${list}\n\n# Pictures of a finished example, for the level of quality\n${examples.map((e) => `- proofcrew-pictures/${e.name}`).join('\n')}\n\n# Questions\n${Object.entries(JUDGE).map(([id, q]) => `- ${id}: ${q}`).join('\n')}${before.length ? `\n\n# This user did not like these things in earlier products. Look for them\n${before.map((d) => `- ${d}`).join('\n')}` : ''}${round > 1 ? `\n\n# Said in the last look. Check if it is gone\n${s.looks.answers.filter((a) => a.result === 'fail').map((a) => `- ${a.id}: ${a.problem} (${a.place})`).join('\n')}` : ''}`, { dir: room, as: who, doing: 'Judging the screens' });
+    });
+    if (problem) throw problem;
+    const files = new Set(now.map((p) => p.file));
+    // No picture, no answer. So nobody can pass or fail a screen that was never looked at.
+    const answers = Object.keys(JUDGE).map((id) => { const a = r.answers.find((x) => x.id === id), seen = a && files.has(path.basename(a.picture)) && a.problem.trim(); return seen ? { ...a, question: JUDGE[id], picture: path.basename(a.picture) } : { id, question: JUDGE[id], result: 'unsure', serious: false, picture: '', place: '', problem: 'The judge showed no picture for this answer.', change: '' }; });
+    const failed = answers.filter((a) => a.result === 'fail');
+    // Many small mistakes together are as bad as one large one.
+    const weak = r.better === 'example' && failed.length >= 4;
+    s.looks = { at: new Date().toISOString(), version: git.head(this.dir), round, checked: true, problem: '', answers, better: r.better, why: r.why, worst: r.worst.slice(0, 3), bad: weak || failed.some((a) => a.serious) };
+    this.say('look', `${answers.filter((a) => a.result === 'pass').length} of ${answers.length} questions passed. ${s.looks.bad ? 'These screens are not good enough yet' : 'The screens are good enough'}`);
+    if (!s.looks.bad || round >= ROUNDS.screens) return [];
+    const repair = weak ? failed : failed.filter((a) => a.serious);
+    this.talk('look', 'frontend', repair[0].problem);
+    return [{ title: 'Repair what the UI judge saw', owner: 'frontend', together: false, hard: false, details: `The judge looked at pictures of the real screens:\n${repair.map((a) => `- ${a.place}: ${a.problem} Change: ${a.change}`).join('\n')}\n\nChange only the screens. All functions stay as they are. Check the phone size too.` }];
+  }
+
+  // The code of now, and what earlier steps added and took away again.
+  lookForKeys() {
+    const s = this.state, added = git.addedLines(this.dir, s.base);
+    s.secrets = findSecrets(this.dir, git.files(this.dir));
+    s.oldSecrets = added ? keysInHistory(added, s.secrets) : [];
+    s.historyUnread = !added;
+  }
+
   // Keys in the code and packages with known holes. Facts, not opinions, so they can close the release.
   async checkSafety() {
     const s = this.state;
     this.say('clerk', 'Checking the code for keys and the packages for known security holes');
-    s.secrets = findSecrets(this.dir, git.files(this.dir));
-    const { holes, problem } = await auditPackages(this.dir);
-    s.audit = { at: new Date().toISOString(), holes, problem };
+    this.lookForKeys();
+    const { holes, problem, none } = await auditPackages(this.dir);
+    s.audit = { at: new Date().toISOString(), holes, problem, none: none === true };
     this.say('clerk', `${s.secrets.length} key(s) in the code, ${holes.length} dangerous package(s)${problem ? `. ${problem}` : ''}`);
     return [
       ...(s.secrets.length ? [{ title: 'Take keys out of the code', owner: 'platform', together: false, details: `These places look like real keys or passwords:\n${s.secrets.slice(0, 20).map((x) => `- ${x.file}:${x.line} (${x.kind})`).join('\n')}\n\nRead them from the environment, check them at the start, and give an example file with empty values. If a place is only an example, make it clearly not real.` }] : []),
@@ -806,10 +922,10 @@ export class Runner {
     const items = [...s.exam, ...s.guidance.map((text, n) => ({ id: `R${n + 1}`, text, how: 'A rule the user gave during the work. Use "unsure" if it is not about the product.', must: true }))];
     const problem = await this.inCopies(['evaluator'], async (who, room) => {
       this.say(who, 'Final exam: using the finished product');
-      const r = await this.agent(who, `# What the user asked for\n${s.idea}\n\n# Start command\n${s.plan.run_command}\n\n# Your exam\n${JSON.stringify(items, null, 2)}`, { dir: room, doing: 'Grading the finished product with the secret exam' });
+      const r = await this.agent(who, `# What the user asked for\n${s.idea}\n\n# Start command\n${s.plan.run_command}\n\n# Your exam\n${JSON.stringify(items, null, 2)}${this.showPictures(room)}`, { dir: room, doing: 'Grading the finished product with the secret exam' });
       const results = items.map((i) => {
         const a = r.results.find((x) => x.id === i.id);
-        return { id: i.id, text: i.text, must: i.must, result: a?.result ?? 'unsure', evidence: a?.evidence ?? 'The Evaluator did not answer this question.' };
+        return { id: i.id, text: i.text, must: i.must, result: a?.evidence?.trim() ? a.result : 'unsure', evidence: a?.evidence?.trim() || 'The Evaluator gave no proof for this question.' };
       });
       s.grade = { at: new Date().toISOString(), version, results, weak: r.weak.slice(0, 3), summary: r.summary };
     });
@@ -914,21 +1030,27 @@ export class Runner {
     const unsure = g ? g.results.filter((r) => r.must && r.result === 'unsure').length : 0;
     const secrets = s.secrets ?? [], critical = (s.audit?.holes ?? []).filter((h) => h.severity === 'critical');
     const naked = unprovedDangers(s, closedRisks(this.dir)), points = traceOf(s).filter((l) => l.must), shown = points.filter((l) => ['proved', 'seen'].includes(l.state)).length;
-    s.ready = !naked.length && !serious.length && !s.accepted.length && !failed.length && !secrets.length && !critical.length;
+    // Work that is plainly unfinished keeps the release closed. Smaller places are only reported.
+    const half = (s.check?.findings ?? []).filter((f) => KINDS[f.kind]?.hard), judged = stageOn(s.config, 'screens') && s.plan.has_ui ? s.looks : null;
+    s.ready = !half.length && !judged?.bad && !naked.length && !serious.length && !s.accepted.length && !failed.length && !secrets.length && !critical.length;
     const waiting = needStates(this.dir, s.plan.needs ?? []).filter((n) => !n.done);
     const notes = [g && `Final exam: ${g.results.filter((r) => r.result === 'pass').length} of ${g.results.length} passed.`,
       points.length && `${shown} of ${points.length} important points have a proof.`,
+      judged?.checked && `UI judge: ${judged.answers.filter((a) => a.result === 'pass').length} of ${judged.answers.length} questions passed.`,
+      judged && !judged.checked && 'Nobody judged the screens, because there are no pictures. Please look at them yourself.',
+      s.check?.findings.length > half.length && `The code check still shows ${s.check.findings.length - half.length} small place(s).`,
       unsure && `Please check ${unsure} important point(s) yourself, see the report.`,
       s.comparison && `Compared with other products: ${s.comparison.gaps.filter((x) => x.weight === 'must').length} important gap(s) in the last look.`,
       s.leftovers?.length && `${s.leftovers.length} suspicious place(s) are left in the code.`,
+      s.oldSecrets?.length && `${s.oldSecrets.length} key(s) are still in earlier steps of git, see the report before you push.`,
       s.kit?.length && `${s.kit.length} problem(s) are left in the files for other tools.`,
       waiting.length && `You still have to give: ${waiting.map((n) => n.name).join(', ')}. See: proofcrew access.`,
       s.noGuides?.length && `Instructions are missing: ${s.noGuides.map((x) => x.split(':')[0]).join(', ')}.`,
       g && g.version !== git.head(this.dir) && 'The product changed after the exam.'].filter(Boolean).map((x) => ` ${x}`).join('');
     // What the user switched off is said again here, so nobody believes that it was checked.
-    const off = ['threats', 'attack', 'panel', 'code', 'safety', 'exam'].filter((x) => !stageOn(s.config, x)).map((x) => STAGES[x].name);
+    const off = ['threats', 'attack', 'panel', 'screens', 'code', 'safety', 'exam'].filter((x) => !stageOn(s.config, x) && (x !== 'screens' || s.plan.has_ui)).map((x) => STAGES[x].name);
     if (s.ready) return `${stageOn(s.config, 'attack') ? 'Every phase is built and tested.' : 'Every phase is built, and the tests of the project pass.'} The product is ready for your review.${notes}${off.length ? ` Not done, as you chose: ${off.join(', ')}.` : ''}`;
-    return `Every phase is built, but the product is NOT ready for release: ${[...serious.map((b) => `${b.id} ${b.title}`), ...s.accepted.map((c) => `ignored check "${c}"`), ...failed.map((f) => `exam ${f.id} ${f.text}`), ...naked.map((x) => `${x.id} is a critical danger without a test`), ...secrets.slice(0, 5).map((x) => `${x.kind} in ${x.file}`), ...critical.map((h) => `package ${h.name} has a critical security hole`)].join(', ')}.${notes}`;
+    return `Every phase is built, but the product is NOT ready for release: ${[...serious.map((b) => `${b.id} ${b.title}`), ...s.accepted.map((c) => `ignored check "${c}"`), ...failed.map((f) => `exam ${f.id} ${f.text}`), ...naked.map((x) => `${x.id} is a critical danger without a test`), ...secrets.slice(0, 5).map((x) => `${x.kind} in ${x.file}`), ...critical.map((h) => `package ${h.name} has a critical security hole`), ...(judged?.bad ? judged.answers.filter((a) => a.result === 'fail').slice(0, 3).map((a) => `screen: ${a.problem}`) : []), ...half.slice(0, 5).map((f) => `${f.kind} in ${f.file}:${f.line}`)].join(', ')}.${notes}`;
   }
 
   alert(text) {
@@ -957,6 +1079,7 @@ export class Runner {
     const release = takeLock(this.dir);
     const s = this.state;
     this.awake = keepAwake();
+    s.runAt = Date.now();
     try {
       stopLeftovers(this.dir);
       fs.rmSync(paths(this.dir).stop, { force: true });
@@ -969,6 +1092,7 @@ export class Runner {
         if (s.config.ask) { s.status = 'planned'; s.reason = 'The plan is ready and waits for your yes'; return s.status; }
       }
       this.planNotes();
+      git.prepareRepo(this.dir);
       git.openBranch(this.dir);
       s.base ??= git.head(this.dir);
       this.events.info('run.started', { phase: s.phase + 1, budget: s.config.budget, hours: s.config.hours, sandbox: s.config.sandbox });
@@ -978,7 +1102,9 @@ export class Runner {
       await this.build();
       s.status = 'done';
       this.lookForProof();
+      this.lookAtCode();
       s.reason = this.release();
+      for (const rule of learn(`${this.dir} ${s.base}`, s.firstTry.flatMap((t) => t.kinds))) this.say('clerk', `New rule for the next projects, because this mistake came back three times: ${rule}`);
     } catch (e) {
       s.status = e instanceof Halt ? e.status : 'paused';
       s.code = e.code && /^PC\d+$/.test(e.code) ? e.code : 'PC500';
@@ -991,8 +1117,12 @@ export class Runner {
       Object.assign(s, { active: {}, huddle: null, together: [] });
       this.say('clerk', `${s.status}: ${s.reason}`);
       this.events.write(s.status === 'done' ? 'info' : 'warn', 'run.finished', { status: s.status, code: s.code, phase: s.phase, jobs: s.calls, usd: s.spent });
+      s.worked = workedMs(s);
+      s.runAt = null;
       if (s.plan) { this.worklog(); writeReport(this.dir, s); }
+      this.save();
       this.awake();
+      fs.rmSync(path.join(this.dir, CHECK_FILE), { recursive: true, force: true });
       fs.rmSync(paths(this.dir).stop, { force: true });
       fs.rmSync(paths(this.dir).children, { force: true });
       release();
@@ -1002,7 +1132,7 @@ export class Runner {
   }
 
   async makePlan(change) {
-    const r = this, { state } = this, size = !state.config.simple ? 'product' : levelOf(state.config) === 'basic' ? 'basic' : 'simple';
+    const r = this, { state } = this, extras = state.config.simple && state.config.extras !== false, size = !state.config.simple ? 'product' : `${levelOf(state.config) === 'basic' || (extras && !stageOn(state.config, 'design')) ? 'basic' : 'simple'}${extras ? 'plus' : ''}`;
     if (!stageOn(state.config, 'research')) state.research ??= { skipped: true, products: [], expected: [] };
     else if (!state.research || state.research.skipped) {
       r.say('scout', 'Researching the options');
@@ -1030,7 +1160,8 @@ export class Runner {
     const old = change ? `\n\n# Earlier plan\n${JSON.stringify(state.plan)}\n\n# The user wants this change\n${change}` : '';
     const ask = `# Idea\n${state.idea}\n\n# Level\n${LEVEL[size].commander}\n\n# Research\n${state.research.skipped ? 'Not done, to save cost. Choose well-known and simple technology yourself.' : JSON.stringify(state.research)}${state.brief ? `\n\n# Finished means, by Sofia (Product manager)\n${JSON.stringify(state.brief)}` : ''}${state.architecture ? `\n\n# Architecture, by Anton (Architect)\n${JSON.stringify({ structure: state.architecture.structure, decisions: state.architecture.decisions, blueprint: state.architecture.blueprint })}` : ''}${state.threats?.length ? `\n\n# Dangers, by Yara (Security engineer)\n${JSON.stringify(state.threats)}` : ''}${state.privacy?.length ? `\n\n# Rules for personal data, by Paul (Privacy)\n${JSON.stringify(state.privacy)}` : ''}${points.length ? `\n\n# Capabilities\n${capabilityList(points)}` : ''}${state.config.tools?.length ? `\n\n# Tools that the user already works with\n${state.config.tools.join(', ')}` : ''}${change && state.plan?.needs?.length ? `\n\n# Answers of the user\n${needsForCrew(this.dir, state.plan.needs)}` : ''}${old}`;
     const all = wishes(state), expected = state.brief?.requirements ?? state.research.expected ?? [];
-    const lacks = (p) => [...(state.config.simple ? [] : [...planProblems(p, expected), ...capabilityProblems(p, points)]), ...uncovered(p, all).map((w) => `No task has ${w.id} in "covers": ${w.text}`)];
+    const few = { basicplus: 3, simpleplus: 8 }[size] ?? 0;
+    const lacks = (p) => [...((p.features?.length ?? 0) < few ? [`"features" has ${p.features?.length ?? 0} extra feature(s), and this level needs at least ${few}`] : []), ...(state.config.simple ? [] : [...planProblems(p, expected), ...capabilityProblems(p, points)]), ...uncovered(p, all).map((w) => `No task has ${w.id} in "covers": ${w.text}`)];
     // The architecture is decided, so the planner cannot change it by leaving something out.
     const join = (p) => { const ids = new Set(all.map((w) => w.id)); for (const f of p.phases) for (const t of f.tasks) t.covers = [...new Set(t.covers ?? [])].filter((x) => ids.has(x)); return state.architecture ? { ...p, blueprint: state.architecture.blueprint, choices: [...state.architecture.decisions.map((d) => ({ ...d, who: 'architect' })), ...p.choices] } : p; };
     let plan = join(await r.agent('commander', ask));
@@ -1044,13 +1175,14 @@ export class Runner {
     r.coverTheRest(plan);
     const open = lacks(plan);
     plan.needs = cleanNeeds(plan.needs);
+    if (extras) plan.features = (plan.features ?? []).slice(0, 14).map((f, n) => ({ id: `X${n + 1}`, name: f.name, phase: Math.min(plan.phases.length, Math.max(1, f.phase)), extra: true }));
     // Unknown ids and points that nobody asked for are left out, so the office shows only what is real.
     plan.capabilities = (plan.capabilities ?? []).filter((x) => points.includes(x.id));
     if (open.length) r.say('clerk', `Still open in the plan, the comparison at the end looks at it again: ${open.join('; ')}`.slice(0, 600));
     let design = null;
     if (plan.has_ui && stageOn(state.config, 'design')) {
       r.say('designer', 'Designing the screens');
-      design = await r.agent('designer', `# Idea\n${state.idea}\n\n# Plan\n${JSON.stringify(plan)}${change ? `\n\n# Earlier design\n${JSON.stringify(state.design)}\n\n# Change\n${change}` : ''}`);
+      design = await r.agent('designer', `# Idea\n${state.idea}\n\n# Plan\n${JSON.stringify(plan)}${state.config.designKit !== false && !hasOwnLook(git.files(this.dir)) ? `\n\n# Design kit\nThe product uses the kit "${STYLES[plan.style]?.name ?? 'Clear'}" (${STYLES[plan.style]?.text ?? STYLES.clear.text}). It has: page with bar and navigation, panels, buttons, forms with errors, tables, lists, tags, numbers, bars, empty states, messages, a short message with undo, dialogs.` : ''}${change ? `\n\n# Earlier design\n${JSON.stringify(state.design)}\n\n# Change\n${change}` : ''}`);
     }
     Object.assign(state, { plan, design, proofs: null, ...(state.status === 'planning' ? {} : { status: 'planned' }) });
     if (change) state.idea += `\nChange: ${change}`;
@@ -1070,9 +1202,14 @@ export async function makePlan(dir, state, change) {
   try { await new Runner(dir, state).makePlan(change); } catch (e) { throw e instanceof Halt ? fail(e.code, e.message, e) : e; }
 }
 
+// Only the time in which the crew worked, without the hours between two runs.
+const workedMs = (s) => (s.worked ?? 0) + (s.runAt ? Math.max(0, Date.now() - s.runAt) : 0);
+const duration = (ms) => { const m = Math.round(ms / 60_000); return m < 1 ? 'less than 1 minute' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
+
 export function writeReport(dir, s) {
   s.reviews ??= [];
   s.ideas ??= [];
+  s.firstTry ??= [];
   s.config.simple ??= false;
   const by = (status) => s.bugs.filter((b) => b.status === status);
   const rows = (items) => items.map((b) => `- **${b.id}** (${b.severity}, ${b.where}, found by ${full(b.found_by)}): ${b.title}`).join('\n') || '- None';
@@ -1082,8 +1219,9 @@ export function writeReport(dir, s) {
 **Status:** ${s.status}. ${s.reason}${s.code ? ` (${s.code}, see: proofcrew explain ${s.code})` : ''}
 
 - Phases finished: ${s.phase} of ${s.plan.phases.length}
+- Working time: ${duration(workedMs(s))}
 - Agent runs: ${s.calls}
-- Estimated cost: $${s.spent.toFixed(2)} (limit $${s.config.budget})
+- Cost: about $${s.spent.toFixed(2)} (limit $${s.config.budget}). ${moneyOf(s.config, crewOf(s.config)).text}
 - Work by model: ${Object.entries(s.models ?? {}).map(([ai, m]) => `${aiName(ai)}: ${m.jobs} job(s), ${m.failed} failed, ${m.bugs} proved bug(s), $${m.cost.toFixed(2)}`).join('; ') || 'none'}
 - Bugs by tester: ${lab.map(([t, n]) => `${full(t)} ${n}`).join(', ') || 'none'}
 - Meetings: ${s.meetings.length}. Tickets: ${s.tickets.length}
@@ -1094,14 +1232,25 @@ export function writeReport(dir, s) {
 ## Final exam by Edith (Evaluator)
 ${s.grade ? `She wrote it from your goal before the work began, and the team never saw it. She is AI too, so try the product yourself.\n\n${s.grade.summary}\n\n${s.grade.results.map((r) => `- **${r.result.toUpperCase()}**${r.must ? ' (must)' : ''} ${r.text} ${r.evidence}`).join('\n')}${s.grade.weak.map((w) => `\n- Weak point: ${w}`).join('')}` : !stageOn(s.config, 'exam') ? '- Switched off' : '- Not taken yet'}
 
+## UI judge
+${!stageOn(s.config, 'screens') ? '- Switched off' : !s.plan.has_ui ? '- This product has no screens' : !s.looks ? '- Not done yet' : !s.looks.checked ? `- **Not checked.** ${s.looks.problem.split('\n')[0]} Look at the screens yourself` : `Henrik (Look) is AI. He saw only pictures, so look at the screens yourself too.\n\n${s.looks.answers.map((a) => `- **${a.result.toUpperCase()}**${a.result === 'fail' && a.serious ? ' (serious)' : ''} ${a.question} ${a.problem}${a.place ? ` (${a.place})` : ''}`).join('\n')}\n- Next to the example of the design kit: ${{ ours: 'better', equal: 'equal', example: 'weaker' }[s.looks.better]}. ${s.looks.why}\n- The weakest things: ${s.looks.worst.join('; ')}`}
+
+## Features added for you
+${(s.plan.features ?? []).filter((f) => f.extra).map((f) => `- ${f.name} (phase ${f.phase})`).join('\n') || '- None'}
+
+## Code check
+A program looked for dead buttons, own colors, unfinished work, repeated code and unused files.
+- Good on the first try: ${s.firstTry.filter((t) => !t.kinds.length).length} of ${s.firstTry.length} phase(s)
+${(s.check?.findings ?? []).slice(0, 20).map((f) => `- Still there: ${f.kind} in ${f.file}:${f.line}`).join('\n') || '- Nothing is left'}${(s.check?.kept ?? []).map((f) => `\n- Kept by a developer with a reason: ${f.kind} in ${f.file}:${f.line}`).join('')}
+
 ## From wish to proof
 ${traceOf(s).map((l) => `- **${l.id}**${l.must ? ' (must)' : ''} ${l.text}. ${{ proved: `Proved by ${l.tests.slice(0, 3).join(', ')}`, seen: 'Seen by the User lab', unproved: '**No proof**', open: `Planned for phase ${l.phase}`, left: 'Not in the plan' }[l.state]}`).join('\n') || '- No numbered list at this level'}
 ${wishes(s).length ? '\nA program looks for the number in the names of the tests, and the tests pass. It cannot see if a test is a good one.\n' : ''}${s.brief?.out?.length ? `\nRefused by the Product manager:\n${s.brief.out.map((x) => `- ${x.wish}: ${x.reason}`).join('\n')}\n` : ''}
 ## What each department finished
-${exitsOf(s, stagesOf(s.config)).map((e) => `- **${TEAMS[e.team]}:** ${{ pass: 'complete', fail: '**not complete**', wait: 'not finished yet', note: 'not part of this project' }[e.result]}. ${e.name}${e.result === 'note' || e.result === 'wait' ? '' : ` (${e.proof})`}`).join('\n')}
+${exitsOf(s, stagesOf(s.config)).map((e) => `- **${TEAMS[e.team]}:** ${{ pass: 'complete', fail: '**not complete**', wait: 'not finished yet', note: 'switched off' }[e.result]}${e.result === 'note' ? `. Not checked: ${e.name[0].toLowerCase()}${e.name.slice(1)}` : `. ${e.name}${e.result === 'wait' ? '' : ` (${e.proof})`}`}`).join('\n')}
 
 ## Risks
-${risksOf(s, closedRisks(dir)).map((r) => `- ${r.closed ? 'Closed by you' : `**Open, ${r.harm}**`}: ${r.text}. ${r.closed ? `Your reason: ${r.closed}` : r.plan}`).join('\n') || '- None are known'}
+${risksOf(s, closedRisks(dir)).map((r) => `- ${r.closed ? 'Closed by you' : `**Open, ${r.harm}**`}: ${r.text}. ${r.closed ? `Your reason: ${r.closed}` : r.plan}`).join('\n') || (stageOn(s.config, 'threats') ? '- None are known' : '- Not checked, because the security plan is switched off')}
 
 ## How to use your product
 ${!stageOn(s.config, 'guides') ? `- Start it: \`${s.plan.run_command}\`` : Object.entries(GUIDES).map(([f, x]) => `- \`${f}\`${s.noGuides?.some((m) => m.startsWith(f)) ? ' **is missing**' : ''}: ${x.text}`).join('\n')}
@@ -1113,7 +1262,7 @@ ${!stageOn(s.config, 'compare') ? '- Switched off' : s.comparison ? `Compared wi
 ${!stageOn(s.config, 'code') ? '- Switched off' : s.codeReview ? `${s.codeReview.summary}\n\n${s.codeReview.findings.map((x) => `- (${x.weight}) ${x.title}, ${x.file}`).join('\n') || '- Nothing found'}\n${(s.leftovers ?? []).slice(0, 20).map((l) => `- Still there: ${l.kind} in ${l.file}:${l.line}`).join('\n')}` : '- Not done yet'}
 
 ## Safety check
-${!stageOn(s.config, 'safety') ? '- Switched off' : s.audit ? `- Keys in the code: ${(s.secrets ?? []).map((x) => `${x.kind} in ${x.file}:${x.line}`).join(', ') || 'none found'}\n- Packages with serious holes: ${s.audit.holes.map((h) => `${h.name} (${h.severity})`).join(', ') || 'none known'}${s.audit.problem ? `\n- ${s.audit.problem}` : ''}` : '- Not done yet'}
+${!stageOn(s.config, 'safety') ? '- Switched off' : s.audit ? `- Keys in the code: ${(s.secrets ?? []).map((x) => `${x.kind} in ${x.file}:${x.line}`).join(', ') || 'none found'}${(s.oldSecrets ?? []).map((x) => `\n- **Still in the git history:** ${x.kind} in ${x.file}, step ${x.step}. Make a new key at its service. To push without the old steps, use \`git merge --squash ${git.BRANCH}\` on your own branch`).join('')}${s.historyUnread ? '\n- The earlier steps of git could not be searched for keys' : ''}\n- Packages: ${s.audit.none ? 'the product uses none' : s.audit.problem || s.audit.holes.map((h) => `${h.name} has a serious hole (${h.severity})`).join(', ') || 'no serious holes are known'}` : '- Not done yet'}
 
 ## What the product needs from you
 ${needStates(dir, s.plan.needs ?? []).map((n) => `- ${n.done ? 'Given' : '**Still open**'}: ${n.name}${n.env ? ` (\`${n.env}\`)` : ''}. ${n.done ? '' : `Where: ${n.where} Until then: ${n.until}`}`).join('\n') || '- Nothing'}

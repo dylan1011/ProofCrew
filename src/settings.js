@@ -8,6 +8,7 @@ import { privateFolder, readJson, writeWhole } from './files.js';
 import { webhookProblem } from './tell.js';
 import { STAGES, stagesOf } from './stages.js';
 import { aiName, checkAi, crewOf, FREE_CREW, GROUPS } from './crew.js';
+import { checkMode, checkSteps, MODES, STEPS } from './brains.js';
 
 /** @typedef {((v: unknown, name: string) => any) & { allowed?: string }} Check Returns the clean value or throws. */
 /** @typedef {Record<string, any>} Config The settings of one project. */
@@ -33,13 +34,13 @@ const tools = (v) => {
 /** key: [name for people, check, value when the project does not have it] @type {Record<string, [string, Check, any]>} */
 const FIELDS = {
   budget: ['The cost limit', between(1, 1000), 20], hours: ['The time limit', between(0.5, 168), 12], every: ['Minutes between notes', between(5, 240), 30], parallel: ['People at the same time', between(1, 8, true), 3],
-  simple: ['Small plan', yesNo, false], enterprise: ['Enterprise features', yesNo, false], tools: ['Tools that you use', tools, []], ...Object.fromEntries(Object.entries(STAGES).map(([k, x]) => [k, /** @type {[string, Check, any]} */ ([x.name, yesNo, true])])), brutal: ['Brutal testing', yesNo, false], notify: ['Messages on this computer', yesNo, true],
+  simple: ['Small plan', yesNo, false], extras: ['Features that people expect', yesNo, true], designKit: ['Design kit', yesNo, true], mode: ['Models for the steps', Object.assign(checkMode, { allowed: Object.keys(MODES).join(', ') }), 'balanced'], steps: ['Model for a single step', Object.assign(checkSteps, { allowed: '`{ "step": "tool:model" }`' }), {}], enterprise: ['Enterprise features', yesNo, false], tools: ['Tools that you use', tools, []], ...Object.fromEntries(Object.entries(STAGES).map(([k, x]) => [k, /** @type {[string, Check, any]} */ ([x.name, yesNo, true])])), brutal: ['Brutal testing', yesNo, false], notify: ['Messages on this computer', yesNo, true],
   webhook: ['The address for news', (/** @type {unknown} */ v, /** @type {string} */ name) => { const s = String(v ?? '').trim(), p = webhookProblem(s); if (p) throw fail('PC106', `${name}: ${p}`); return s; }, ''],
   ...Object.fromEntries(Object.entries(GROUPS).map(([g, name]) => [`${g}Ai`, /** @type {[string, Check, any]} */ ([`AI of the ${name}`, checkAi, 'claude:'])])), hosts: ['Extra websites', hosts, []],
 };
 
 // For the docs: name, allowed values and the value of a new project.
-export const settingsInfo = () => Object.entries(FIELDS).map(([key, [name, check, fallback]]) => ({ key, name, allowed: check.allowed ?? (check === yesNo ? 'on or off' : key === 'tools' ? 'at most 20 names' : key === 'hosts' ? 'at most 20 website names' : key === 'webhook' ? 'an `https://` address, or empty' : '`tool:model`'), fallback: key.endsWith('Ai') ? /** @type {Record<string, string>} */ (FREE_CREW)[key.slice(0, -2)] : fallback === true ? 'on' : fallback === false ? 'off' : Array.isArray(fallback) || fallback === '' ? 'none' : String(fallback) }));
+export const settingsInfo = () => Object.entries(FIELDS).map(([key, [name, check, fallback]]) => ({ key, name, allowed: check.allowed ?? (check === yesNo ? 'on or off' : key === 'tools' ? 'at most 20 names' : key === 'hosts' ? 'at most 20 website names' : key === 'webhook' ? 'an `https://` address, or empty' : '`tool:model`'), fallback: key.endsWith('Ai') ? /** @type {Record<string, string>} */ (FREE_CREW)[key.slice(0, -2)] : fallback === true ? 'on' : fallback === false ? 'off' : typeof fallback === 'object' || fallback === '' ? 'none' : String(fallback) }));
 
 // In a container or a cloud computer, the user can agree in the terminal to work without the locked room.
 // The answer counts only there. On a normal computer the file has no effect.
@@ -97,7 +98,7 @@ export function applySettings(s, values) {
   if ('hours' in values && s.deadline) s.deadline += (values['hours'] - old['hours']) * 3600_000;
   Object.assign(s.config, values);
   if ('brutal' in values) s.config['rounds'] = values['brutal'] ? 2 : 1;
-  const show = (/** @type {any} */ v) => (v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? v.join(', ') || 'none' : v === '' ? 'default' : v);
+  const show = (/** @type {any} */ v) => (typeof v === 'object' && v && !Array.isArray(v) ? Object.entries(v).map(([k, ai]) => `${STEPS[k]?.name ?? k} by ${aiName(ai)}`).join(', ') || 'as the choice says' : v === true ? 'on' : v === false ? 'off' : Array.isArray(v) ? v.join(', ') || 'none' : v === '' ? 'default' : v);
   // The address for news can be a secret, so it is not written into the log.
   return changed.map((k) => `${FIELDS[k]?.[0]}: ${k === 'webhook' ? (values[k] ? 'saved' : 'removed') : k.endsWith('Ai') ? aiName(values[k]) : show(values[k])}`).join('. ');
 }

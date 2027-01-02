@@ -10,11 +10,13 @@ import { parseArgs } from 'node:util';
 import { binOf, callAgent, toolProblem } from './agents.js';
 import { aiName, checkAi, crewOf, FREE_CREW, GROUPS, insideClaude, onThisComputer, sameBrain, split, toolName, TOOLS } from './crew.js';
 import { connect } from './connect.js';
+import { brainOf, checkMode, checkSteps, everyAi, MODES, moneyOf, STEPS } from './brains.js';
+import { addOpinion, dropLesson, lessonList } from './lessons.js';
 import { checkId, connections, placeOf, saveKeyOf } from './connections.js';
 import { helpText, OPTIONS } from './commands.js';
 import { checkEnv } from './env.js';
 import { explain, fail } from './errors.js';
-import { runProjectCommand, sandboxProblem, has } from './exec.js';
+import { runProjectCommand, sandboxProblem, has, testRoom } from './exec.js';
 import * as git from './git.js';
 import { makePlan, newState, Runner, writeReport } from './runner.js';
 import { docsPage, previewUrl, officeInfo, serveOffice } from './office.js';
@@ -25,6 +27,7 @@ import { runSetup } from './setup.js';
 import { addHouseRule, checkSettings, defaultSettings, houseRules, isThrowaway, readSettings, roomIsOff, saveDefaults, setRoomOff } from './settings.js';
 import { checkpoints, goBack } from './checkpoints.js';
 import { findBrowser } from './pictures.js';
+import { STYLES } from './design.js';
 import { openProduct } from './preview.js';
 import { forgetSecrets, needStates, saveAnswer, saveSecret, secretValues } from './access.js';
 import { CAPABILITIES } from './capabilities.js';
@@ -32,6 +35,7 @@ import { closedRisks } from './risks.js';
 import { privateFolder } from './files.js';
 import { exitsOf, risksOf, traceOf, unprovedDangers } from './trace.js';
 import { FIRST_STEPS, jobsOf, LAST_STEPS, levelOf, LEVELS, levelSettings, stageList, stageOn, STAGES, stagesOf, total } from './stages.js';
+import { install, installedBy, isNewer, newest, siteOf, switchLook, working } from './update.js';
 import { writeSupportFile } from './support.js';
 import { full, TEAMS } from './teams.js';
 import { readWatch, watch } from './watch.js';
@@ -44,7 +48,11 @@ function applyOptions(config, o) {
   if (o.brutal) Object.assign(config, { brutal: true, rounds: 2 });
   // From wide to exact: a level first, then single stages.
   if (o.level !== undefined) Object.assign(config, levelSettings(o.level));
-  if (o.simple) Object.assign(config, { simple: true }, Object.fromEntries([...FIRST_STEPS, ...LAST_STEPS].map((x) => [x, false])));
+  if (o.simple) Object.assign(config, { simple: true, extras: false }, Object.fromEntries([...FIRST_STEPS, ...LAST_STEPS].map((x) => [x, false])));
+  if (o['no-extras']) config.extras = false;
+  if (o['no-kit']) config.designKit = false;
+  if (o.mode !== undefined) config.mode = checkMode(o.mode);
+  for (const x of o['step-ai'] ?? []) { const i = x.indexOf('='); config.steps = { ...config.steps, ...checkSteps({ [x.slice(0, Math.max(0, i)).trim()]: x.slice(i + 1) }) }; }
   if (o['no-panel']) config.panel = false;
   if (o['no-exam']) config.exam = false;
   if (o.tools !== undefined) config.tools = checkSettings({ tools: o.tools.split(',').map((x) => x.trim()).filter(Boolean) }).tools;
@@ -60,12 +68,15 @@ function applyOptions(config, o) {
   return config;
 }
 
+// The group whose AI does a step when nothing else was chosen.
+const STEP_GROUP = { plan: 'plan', design: 'plan', hard: 'build', code: 'build', repair: 'build', test: 'test', judge: 'review', review: 'review', exam: 'review', small: 'build' };
+
 const freeCrew = () => Object.fromEntries(Object.entries(FREE_CREW).map(([g, ai]) => [`${g}Ai`, ai]));
 
 // Everything that stops one of the chosen tools from working, in words that say what to do.
 async function aiProblems(config) {
   const list = [];
-  for (const ai of new Set(Object.values(crewOf(config)))) {
+  for (const ai of everyAi(config, crewOf(config))) {
     const { tool, model } = split(ai);
     try { list.push(insideClaude(tool) ? await providerProblem(tool, (await replacement(tool, model)) || model) : toolProblem(tool)); } catch (e) { list.push(e.message); }
   }
@@ -78,7 +89,7 @@ function problems(sandbox, config) {
   const list = [];
   if (process.platform === 'win32') return ['Native Windows is not supported yet. Run ProofCrew inside WSL2.'];
   if (!has('git')) list.push('Git is missing.');
-  if (!has(claudeBin()) && Object.values(crewOf(config)).some((ai) => insideClaude(split(ai).tool))) list.push('Claude Code is missing. It is the program that reads and writes files for every model that is not an agent tool of its own. Install it from https://claude.com/claude-code. To use Claude models, also run "claude" once and sign in.');
+  if (!has(claudeBin()) && everyAi(config, crewOf(config)).some((ai) => insideClaude(split(ai).tool))) list.push('Claude Code is missing. It is the program that reads and writes files for every model that is not an agent tool of its own. Install it from https://claude.com/claude-code. To use Claude models, also run "claude" once and sign in.');
   const s = sandbox && sandboxProblem();
   if (s) list.push(`The sandbox is not ready. ${s}`);
   return list;
@@ -147,7 +158,7 @@ function showTrace(dir) {
   const lines = traceOf(s), risks = risksOf(s, closedRisks(dir));
   console.log(`From wish to proof:\n${lines.map((l) => `  ${WORD[l.state].padEnd(9)} ${l.id.padEnd(8)} ${l.text}${l.tests.length ? `\n${' '.repeat(21)}${l.tests.slice(0, 3).join(', ')}` : ''}`).join('\n') || '  This project has no numbered list. The levels Complete and Enterprise have one.'}`);
   console.log(`\nWhat each department finished:\n${exitsOf(s, stagesOf(s.config)).map((e) => `  ${DONE[e.result].padEnd(13)} ${TEAMS[e.team]}: ${e.name}`).join('\n')}`);
-  console.log(`\nRisks:\n${risks.map((r) => `  ${(r.closed ? 'closed' : r.harm).padEnd(9)} ${r.id.padEnd(8)} ${r.text}\n${' '.repeat(21)}${r.closed ? `Your reason: ${r.closed}` : r.plan}`).join('\n') || '  None are known.'}${risks.some((r) => !r.closed) ? '\n\nYou can close a risk in the office, under Risks.' : ''}`);
+  console.log(`\nRisks:\n${risks.map((r) => `  ${(r.closed ? 'closed' : r.harm).padEnd(9)} ${r.id.padEnd(8)} ${r.text}\n${' '.repeat(21)}${r.closed ? `Your reason: ${r.closed}` : r.plan}`).join('\n') || (stagesOf(s.config).threats ? '  None are known.' : '  Not checked, because the security plan is switched off.')}${risks.some((r) => !r.closed) ? '\n\nYou can close a risk in the office, under Risks.' : ''}`);
 }
 
 function showPlan(s) {
@@ -165,7 +176,8 @@ function showPlan(s) {
     const caps = p.capabilities ?? [], built = caps.filter((c) => c.build), left = caps.filter((c) => !c.build);
     if (built.length) console.log(`\nParts of a professional system that are built:\n${built.map((c) => `  - ${CAPABILITIES[c.id].name} (phase ${c.phase})`).join('\n')}`);
     if (left.length) console.log(`\nLeft out, with the reason:\n${left.map((c) => `  - ${CAPABILITIES[c.id].name}: ${c.how}`).join('\n')}`);
-  } else console.log('\nSmall plan: only what you asked for.');
+  } else console.log(p.features?.length ? `\nAdded for you, because people expect it:\n${p.features.map((f) => `  - ${f.name} (phase ${f.phase})`).join('\n')}\n  To leave one out: proofcrew change "Leave out: ..."` : '\nSmall plan: only what you asked for.');
+  if (p.has_ui && s.config.designKit !== false) console.log(`\nLook: the design kit in the style "${STYLES[p.style]?.name ?? STYLES.clear.name}", ${STYLES[p.style]?.text ?? STYLES.clear.text}`);
   if (s.design) console.log(`\nDesign: ${s.design.look}\n  Screens: ${s.design.screens.map((x) => x.name).join(', ')}`);
   const jobs = jobsOf(s.config, p);
   console.log(`\nStages (level: ${LEVELS[levelOf(s.config)]?.name ?? 'your own choice'}). At least ${total(jobs)} AI jobs, and repairs come on top:`);
@@ -179,6 +191,9 @@ function showPlan(s) {
   const crew = crewOf(s.config);
   console.log('\nWho thinks for whom:');
   for (const [g, name] of Object.entries(GROUPS)) console.log(`  ${name}: ${aiName(crew[g])}`);
+  const steps = Object.entries(STEPS).map(([k, x]) => [x.name, brainOf(s.config, k, crew[STEP_GROUP[k]])]).filter(([, ai], i) => ai !== crew[STEP_GROUP[Object.keys(STEPS)[i]]]);
+  if (steps.length) console.log(`  By step (${MODES[s.config.mode ?? 'balanced'].name}):\n${steps.map(([name, ai]) => `    ${name}: ${aiName(ai)}`).join('\n')}`);
+  console.log(`  ${moneyOf(s.config, crew).text}`);
   if (sameBrain(crew)) console.log('  Tip: the developers and the test lab use the same model, so they can miss the same mistakes. Change one with --test-ai.');
   const away = [...new Set(Object.values(crew).map((ai) => split(ai).tool))].filter((t) => !onThisComputer(t));
   console.log(away.length ? `  Your prompts and code are sent to: ${away.map((t) => { const c = connections()[t]; return c?.kind === 'model' ? `${c.name} at ${placeOf(c)}` : toolName(t); }).join(', ')}.` : '  All models run on this computer, so your code is not sent to an AI company.');
@@ -225,10 +240,20 @@ async function buildInBackground(dir, idea, o) {
   return openOffice(dir);
 }
 
+// "Expense list: a page where ..." has its name before the colon. In other sentences, the small words say nothing.
+const SMALL = new Set('a an the i me my we our you your it its is are be and or of to for with where which that this in on at from by can could should would want need make build create see show please app page website web tool simple small new one some paste type'.split(' '));
+export function shortName(goal) {
+  const title = /^([^:\n]{3,40}):\s/.exec(goal)?.[1];
+  if (title) return title;
+  const words = goal.split(/[^\p{L}\p{N}]+/u).filter((w) => w && !SMALL.has(w.toLowerCase()));
+  return words.slice(0, 4).join(' ') || goal;
+}
+
 // A project that begins in the office gets its own new folder.
 async function newProject({ goal, name, ...o }) {
+  if (typeof o.skipExtras === 'boolean') { if (o.skipExtras) o['no-extras'] = true; delete o.skipExtras; }
   const root = process.env.PROOFCREW_PROJECTS || path.join(os.homedir(), 'proofcrew-projects');
-  const short = (name || goal).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'project';
+  const short = (name || shortName(goal)).toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/, '') || 'project';
   fs.mkdirSync(root, { recursive: true });
   let dir = path.join(root, short);
   for (let i = 2; fs.existsSync(dir); i++) dir = path.join(root, `${short}-${i}`);
@@ -387,7 +412,7 @@ function status(dir) {
   for (const [who, text] of Object.entries(live ? s.active : {})) console.log(`  ${full(who)}: ${text}`);
   if (live && s.huddle) console.log(`\nMeeting: ${s.huddle.topic}\n${s.huddle.lines.map((x) => `  ${full(x.who)}: ${x.text}`).join('\n')}\n`);
   if (s.chat?.length) console.log(`Chat:\n${s.chat.slice(-4).map((x) => `  ${full(x.who)}: ${x.text}`).join('\n')}`);
-  console.log(`Cost:   about $${s.spent.toFixed(2)} of $${s.config.budget}`);
+  console.log(`Cost:   about $${s.spent.toFixed(2)} of $${s.config.budget}. ${moneyOf(s.config, crewOf(s.config)).text}`);
 }
 
 function send(dir, item) {
@@ -582,6 +607,27 @@ async function follow(dir) {
   }
 }
 
+async function update(text, o) {
+  if (['on', 'off'].includes(text)) { switchLook(text === 'on'); console.log(text === 'on' ? 'The office looks for a new version one time a day.' : 'The office does not look for new versions. "proofcrew update" still works.'); return 0; }
+  if (text) throw fail('PC102', 'Write only: proofcrew update, proofcrew update on, or proofcrew update off');
+  const site = siteOf(), latest = await newest(site);
+  if (!isNewer(latest.version, VERSION)) { console.log(`You have the newest version, ${VERSION}.`); return 0; }
+  console.log(`New version: ${latest.version}. You have ${VERSION}.${latest.notes.length ? `\n\nWhat is new:\n${latest.notes.map((n) => `  - ${n}`).join('\n')}` : ''}\n`);
+  const way = installedBy();
+  if (way !== 'npm') { console.log(way === 'package' ? `You installed ProofCrew with a file for your system. Download the new one and open it: ${site}` : 'This is a copy of the source code, so it is not changed here. Use git or the new source file.'); return 1; }
+  const busy = working();
+  if (busy.length) throw fail('PC305', `A crew is working: ${busy.join(', ')}. Stop it first with "proofcrew stop" in its folder, or update when it is finished.`);
+  if (!o.yes) {
+    if (!process.stdin.isTTY) throw fail('PC102', 'Nobody can answer here. Use: proofcrew update --yes');
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    try { if (!/^y(es)?$/i.test((await rl.question('Install it now? (yes/no) ')).trim())) { console.log('Nothing was changed.'); return 0; } } finally { rl.close(); }
+  }
+  console.log('Downloading and checking...');
+  await install(site, latest);
+  console.log(`Done. You have ${latest.version} now. An office that is still open shows the old version until you open it again.`);
+  return 0;
+}
+
 function installSkill() {
   const target = path.join(os.homedir(), '.claude', 'skills', 'proofcrew');
   fs.mkdirSync(target, { recursive: true });
@@ -615,6 +661,12 @@ export async function main(argv) {
     case 'checkpoints': { if (!checkpoints(dir).length) requirePlan(dir); console.log(checkpoints(dir).map((c) => `${String(c.n).padStart(3)}  ${new Date(c.at).toLocaleString()}  ${c.label}`).join('\n') || 'The first one comes after phase 1.'); return 0; }
     case 'back': console.log(back(dir, text)); return 0;
     case 'rules': if (text) console.log(`Saved in ${addHouseRule(text)}. Every project gets it from its next step.`); else console.log(houseRules() || 'No house rule yet. Add one: proofcrew rules "Write all texts in simple English"'); return 0;
+    case 'good':
+    case 'bad': addOpinion(cmd === 'good', text); console.log(cmd === 'good' ? 'Thank you. It is remembered on this computer.' : 'Remembered. The UI judge looks for it in the next projects. To repair it here: proofcrew ticket "..."'); return 0;
+    case 'lessons':
+      if (text) { dropLesson(text); console.log('Removed. This rule does not come back.'); return 0; }
+      console.log(lessonList().map((l) => `${l.kind.padEnd(18)} ${l.rule}\n${' '.repeat(19)}Since then: ${l.projects} project(s), it came back in ${l.again}`).join('\n') || 'Nothing yet. A mistake that comes back in three projects becomes a rule.');
+      return 0;
     case 'start': start(dir, o); await startBackground(dir); return 0;
     case 'office': { const url = await openOffice(loadState(dir) ? dir : lobby()); console.log(url); openBrowser(url); return 0; }
     case 'say': send(dir, { type: 'message', text }); console.log(runnerPid(dir) ? 'Sent. Marcus answers in a moment. See: proofcrew status' : 'Saved. Marcus answers when the team works again: proofcrew start'); return 0;
@@ -635,6 +687,13 @@ export async function main(argv) {
       const { config: c, list, here, notes } = await checkComputer();
       console.log(`You can use: ${here.map(toolName).join(', ') || 'nothing yet'}\nNot found: ${[...Object.keys(TOOLS), ...Object.keys(connections())].filter((t) => !here.includes(t)).map(toolName).join(', ') || 'nothing'}\nConnect any other model or agent tool with: proofcrew connect\n`);
       for (const [g, ai] of Object.entries(crewOf(c))) console.log(`${GROUPS[g]}: ${aiName(ai)}`);
+      // The rules are tried on this computer, because a new version of the system can change how they work.
+      if (!sandboxProblem()) {
+        const tries = await testRoom(), bad = tries.filter((t) => !t.ok);
+        console.log(`\nLocked room: ${tries.length - bad.length} of ${tries.length} checks are good`);
+        for (const t of tries) console.log(`  ${t.ok ? 'good' : 'BAD '}  ${t.text}`);
+        if (bad.length) list.push(`The locked room does not protect you completely on this computer: ${bad.map((t) => t.text).join(', ')}. Do not build here before it is repaired. Run "proofcrew support" and send the file.`);
+      }
       if (!list.length) console.log('\nReady.');
       for (const n of notes) console.log(`Good to know: ${n}`);
       for (const p of list) console.log(`Problem: ${p}`);
@@ -666,6 +725,7 @@ export async function main(argv) {
     case 'live': await live(dir); return 0;
     case 'try': return await tryModel(o);
     case 'skill': installSkill(); return 0;
+    case 'update': return await update(text, o);
     case '_run': return (await new Runner(dir, requireState(dir)).run()) === 'done' ? 0 : 1;
     case '_office': await serveOffice(dir, { start: () => start(dir, {}), open: openOffice, create: newProject, answer: (id, text) => answerNeed(dir, id, text), back: (n) => back(dir, String(n)), isLobby: dir === lobby(),
       accept: () => start(dir, { accept: true }), check: healthInfo, watchApp: (url) => watchApp(dir, url, ''), report: () => reportText(dir),

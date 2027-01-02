@@ -41,7 +41,8 @@ The runner and the office are separate, so the office can be closed while the wo
 | Rules in plain code | `quality.js`, `capabilities.js`, `trace.js`, `risks.js`, `stages.js`, `safety.js` | What a complete plan and a finished product need |
 | Agents | `teams.js`, `prompts.js`, `agents.js`, `claude.js` | Who exists, their instructions, how a job is started and its report is checked |
 | AI services | `crew.js`, `providers.js`, `connections.js`, `catalog.js`, `gateway.js`, `connect.js` | Which model works for whom, prices, keys, translation |
-| Protection | `exec.js`, `guard.js`, `access.js` | Locked room, check of requests, answers and secrets of the user |
+| Quality without AI | `design.js`, `selfcheck.js`, `lessons.js`, `tips.js`, `brains.js` | Design kit, code check, learned rules, advice, model for each step |
+| Protection | `room.js`, `exec.js`, `guard.js`, `access.js` | Locked room, check of requests, answers and secrets of the user |
 | Memory | `files.js`, `state.js`, `git.js`, `checkpoints.js`, `projects.js`, `settings.js` | State, code history, points to go back to |
 | Screen | `office.js`, `office.html`, `scene.js`, `pictures.js`, `preview.js` | Office, floor, pictures of the product, safe preview |
 | Help and health | `errors.js`, `logger.js`, `http.js`, `env.js`, `setup.js`, `support.js`, `watch.js`, `tell.js` | Error codes, logs, network calls, setup, news |

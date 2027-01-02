@@ -51,7 +51,7 @@ export function goBack(dir, now, n) {
   const kept = git.keepBranch(dir, `proofcrew/before-${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}`);
   git.moveTo(dir, point.commit);
   // Money that was spent stays spent, and settings that the user changed stay changed.
-  const keep = now ? Object.fromEntries(['config', 'spent', 'calls', 'costs', 'models', 'chat', 'guidance', 'handled'].map((k) => [k, now[k]])) : {};
+  const keep = now ? Object.fromEntries(['config', 'spent', 'calls', 'costs', 'worked', 'models', 'chat', 'guidance', 'handled'].map((k) => [k, now[k]])) : {};
   const state = { ...point.state, ...keep, status: 'stopped', code: 'PC407', active: {}, huddle: null, together: [], reason: `You went back to: ${point.label}. The newer work is on the branch ${kept}.` };
   // First the progress, then the newer points. A crash in between leaves too much and never too little.
   saveState(dir, state);

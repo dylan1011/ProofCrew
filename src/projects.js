@@ -1,5 +1,6 @@
 // @ts-check
 // The list of projects on this computer. It holds folder names only; everything else is read from each project.
+import { levelOf } from './stages.js';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,7 +30,7 @@ export function realStatus(dir, s) {
   return age >= 0 && age <= 5000 ? s.status : 'interrupted';
 }
 
-/** @typedef {{ name: string, status: string, updated: string, ready: boolean | null, phase: number, phases: number, open: number, fixed: number, spent: number, budget: number, last: string }} Row */
+/** @typedef {{ level?: string, name: string, status: string, updated: string, ready: boolean | null, phase: number, phases: number, open: number, fixed: number, spent: number, budget: number, last: string }} Row */
 /** The office asks every second, and a state can be large. It is read again only after a change. @type {Map<string, { mark: string, row: Row }>} */
 const known = new Map();
 
@@ -43,7 +44,7 @@ function rowOf(dir) {
   let row;
   try {
     const s = /** @type {Record<string, any>} */ (loadState(dir)), n = (/** @type {string} */ x) => s['bugs'].filter((/** @type {{ status: string }} */ b) => b.status === x).length;
-    row = { name: s['plan']?.name ?? 'New project', status: s['status'], updated: s['updated'] ?? '', ready: s['ready'] ?? null, phase: s['phase'], phases: s['plan']?.phases.length ?? 0, open: n('open') + n('known issue'), fixed: n('fixed'), spent: s['spent'], budget: s['config'].budget ?? 0, last: s['status'] === 'running' ? s['now'] : s['reason'] || s['now'] };
+    row = { level: levelOf(s['config']), name: s['plan']?.name ?? 'New project', status: s['status'], updated: s['updated'] ?? '', ready: s['ready'] ?? null, phase: s['phase'], phases: s['plan']?.phases.length ?? 0, open: n('open') + n('known issue'), fixed: n('fixed'), spent: s['spent'], budget: s['config'].budget ?? 0, last: s['status'] === 'running' ? s['now'] : s['reason'] || s['now'] };
   } catch (e) {
     // It is shown, because a project that disappears without a word looks like lost work.
     row = { name: path.basename(dir), status: 'damaged', updated: '', ready: null, phase: 0, phases: 0, open: 0, fixed: 0, spent: 0, budget: 0, last: e instanceof Error ? e.message : String(e) };

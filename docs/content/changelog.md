@@ -2,6 +2,40 @@
 title: Changelog
 description: What changed in each version.
 ---
+## Not released yet
+
+Better products for the same work, and more control over the models.
+
+- **A design kit.** New products with screens start with finished colors, buttons, forms, tables and states, in one of four styles. See [Good screens](screens.md).
+- **A UI judge that can stop the release.** It looks at real pictures next to a finished example and answers ten fixed questions. An answer without a picture does not count.
+- **A code check without AI.** It finds dead buttons, own colors, unfinished work, repeated code and unused files. The developers run it themselves before they finish.
+- **More features in Basic and Standard.** The plan shows them, and you can take them out. `--no-extras` leaves them away.
+- **A model for each step**, with the choices `fast`, `balanced`, `best` and `own`, and `--step-ai` for a single step. See [Mix models](mix-models.md).
+- **Tips before the start**, from your goal, your computer and your last projects. They cost nothing.
+- **Honest cost.** The office and the report say if the number is real money or an estimate for your subscription.
+- **Shorter jobs.** Each person gets only the part of the plan and the design that the job needs.
+- **The crew learns.** A mistake that comes back in three projects becomes a rule. `proofcrew good` and `proofcrew bad` remember your opinion.
+- **A stricter final exam.** It always asks about the empty state, a wrong input, the phone and saved work. A "pass" without a proof does not count.
+- **One command for updates.** `proofcrew update` installs the newest version, and the old one comes back if something fails. See [Update or remove](update-and-remove.md).
+- **"Show me the plan first" is on** in the form for a new project.
+
+## 0.21.0
+
+31 December 2026
+
+The second part, safety, was attacked and repaired: the locked room, keys and git. The first real projects on a Mac also showed some mistakes.
+
+- **The room on Linux has no doors to other programs.** Docker, the desktop, the ssh keys, files of other programs in `/tmp` and the Windows disk of WSL2 are not there any more. The user `root` of a container loses its special rights.
+- **The room on a Mac closes your personal folders**, such as Documents, Pictures and the data of your browser, except when the project is inside. It also blocks programs that could start something outside.
+- **`proofcrew doctor` tries to break out of the room** on your computer, and shows each check.
+- **Agents do not get your sign-ins from the terminal.** Variables such as `GITHUB_TOKEN`, `AWS_SECRET_ACCESS_KEY` or `DATABASE_URL` are removed first.
+- **Git never saves `.env` or the folder `.proofcrew`**, also when a `.gitignore` of an agent asks for it. A git project that an agent makes inside your project keeps its files.
+- **More kinds of keys are found**, also in large files and in earlier steps that were changed later. The report says how to push without the old steps.
+- **Links are not followed.** An agent cannot lead ProofCrew to a private file with a link. New code: [PC320](errors.md#pc320).
+- **Two products can run at the same time.** On a Mac, the second one stopped with "Port 4300 is already in use".
+- **An honest report.** Departments and risks that nobody checked are called "Not checked". The working time is shown, and a product without packages is not called "could not be checked".
+- **Better folder names** for projects from the office, for example `expense-list`. After a start, the form for a new project goes back to your usual level.
+
 ## 0.20.0
 
 31 December 2026

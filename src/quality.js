@@ -32,42 +32,7 @@ export function planProblems(plan, expected) {
   ];
 }
 
-/** @typedef {{ file: string, line: number, kind: string, text: string }} Leftover */
-const COMMENT = String.raw`(?:\/\/|#|\/\*|\*|<!--|--)\s*`;
-/** @type {readonly { kind: string, pattern: RegExp }[]} */
-const TRACES = [
-  { kind: 'unfinished work', pattern: new RegExp(`${COMMENT}(?:TODO|FIXME|XXX|HACK)\\b`) },
-  { kind: 'unfinished work', pattern: /\b(?:rest of (?:the |your )?(?:code|file|implementation)|implement (?:this|me) later|not (?:yet )?implemented)\b/i },
-  { kind: 'words of a chat', pattern: new RegExp(`${COMMENT}.*\\b(?:as an ai|here(?:'s| is) the (?:updated|complete|full|fixed)|in a real(?:[- ]world)? (?:app|application|project|system)|for (?:demo|demonstration) purposes)\\b`, 'i') },
-  { kind: 'example text', pattern: /\b(?:lorem ipsum|your company name|john doe|jane doe|foo@bar\.com)\b/i },
-  { kind: 'hidden error', pattern: /catch\s*(?:\([^)]*\))?\s*\{\s*\}|except(?:\s+\w+)?\s*:\s*pass\b/ },
-  { kind: 'switched off test', pattern: /\b(?:it|test|describe)\.(?:skip|todo|only)\(|\bx(?:it|describe)\(|@pytest\.mark\.skip\b/ },
-  { kind: 'switched off check', pattern: /@ts-nocheck|@ts-ignore|eslint-disable(?!-next-line)/ },
-  { kind: 'debugging', pattern: /^\s*debugger;?\s*$/ },
-];
-const CODE = /\.(?:[cm]?[jt]sx?|py|go|rb|php|java|kt|cs|rs|swift|vue|svelte|html|css|sql|sh)$/;
-const SKIP = /(?:^|\/)(?:node_modules|vendor|dist|build|coverage|proofcrew-tests)\/|\.min\.|(?:^|\/)package-lock\.json$/;
-const MAX_FILE = 500_000;
-const MAX_FOUND = 200;
-
-/** Finds typical traces of careless AI work. @param {string} dir @param {readonly string[]} files Paths inside the project. */
-export function findLeftovers(dir, files) {
-  /** @type {Leftover[]} */
-  const found = [];
-  for (const file of files) {
-    if (found.length >= MAX_FOUND) break;
-    if (!CODE.test(file) || SKIP.test(file)) continue;
-    const full = path.join(dir, file);
-    const stat = fs.lstatSync(full, { throwIfNoEntry: false });
-    if (!stat?.isFile() || stat.size > MAX_FILE) continue;
-    const isTest = /(?:^|[/._-])(?:tests?|spec|__tests__|fixtures?)(?:[/._-]|$)/i.test(file);
-    fs.readFileSync(full, 'utf8').split('\n').forEach((text, i) => {
-      const trace = TRACES.find((t) => t.pattern.test(text) && !(isTest && t.kind === 'example text'));
-      if (trace && found.length < MAX_FOUND) found.push({ file, line: i + 1, kind: trace.kind, text: text.trim().slice(0, 160) });
-    });
-  }
-  return found;
-}
+export { findLeftovers } from './selfcheck.js';
 
 /** The instructions that every product gets. The number is the smallest useful length in characters. */
 export const GUIDES = Object.freeze({

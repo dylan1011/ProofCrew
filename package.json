@@ -1,6 +1,6 @@
 {
   "name": "proofcrew",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "description": "A crew of AI agents that plans, builds and attacks your project on your own machine while you are away.",
   "type": "module",
   "bin": {
@@ -20,7 +20,7 @@
     "docs": "node docs/build/main.ts",
     "docs:check": "node docs/build/main.ts --check",
     "types": "tsc -p .",
-    "test": "node --test test/base.test.js test/proofcrew.test.js test/connect.test.js test/stages.test.js test/trace.test.js",
+    "test": "node --test test/base.test.js test/safety.test.js test/design.test.js test/quality.test.js test/update.test.js test/proofcrew.test.js test/connect.test.js test/stages.test.js test/trace.test.js",
     "test:docs": "node --test docs/test/docs.test.ts test/parts.test.js",
     "check": "npm run types && npm run docs:check && npm run test:docs && npm run test:installers && npm test",
     "website": "node docs/build/website.ts",

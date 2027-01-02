@@ -28,6 +28,13 @@
   "include": [
     "src/errors.js",
     "src/files.js",
+    "src/room.js",
+    "src/update.js",
+    "src/brains.js",
+    "src/tips.js",
+    "src/lessons.js",
+    "src/design.js",
+    "src/selfcheck.js",
     "src/state.js",
     "src/projects.js",
     "src/settings.js",

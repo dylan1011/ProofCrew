@@ -5,7 +5,9 @@ description: Honest limits of this version, so you can decide what to use it for
 | Part | State |
 |---|---|
 | The way of working: plan, build, attack, fix, exam | Tested automatically with stand-ins for the AI |
-| A complete project with a real AI model | **Never done** |
+| A complete project with a real AI model | Done two times, on a Mac with Claude Code: very small products at the level Basic. Standard and higher are **not proved yet** |
+| The design kit, the code check and the rule for release | Tested automatically with planted mistakes |
+| The taste of the UI judge, the extra features, and if all this costs fewer tokens | **Not known.** They were tested only with stand-ins for the AI |
 | Comparison with other products, code review, guides | Tested automatically with stand-ins. How good they are with a real model is **not known** |
 | Tiny jobs through real Claude Code | Tested with stand-ins for the models |
 | Codex | The real program starts in the locked room. Not tested with an account |

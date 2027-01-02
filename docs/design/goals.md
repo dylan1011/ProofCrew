@@ -22,7 +22,7 @@ People can ask an AI agent for a complete app. The result often looks finished a
 | 2 | Continue after a stop, a crash or a limit | `state.js`, `runner.js` |
 | 3 | Stop at a cost limit and a time limit | `runner.js`, `providers.js` |
 | 4 | Accept a bug or a fix only with a proof | `runner.js` |
-| 5 | Keep agents away from secrets and from the rest of the computer | `exec.js`, `claude.js` |
+| 5 | Keep agents away from secrets and from the rest of the computer | `room.js`, `claude.js` |
 | 6 | Work with different AI models and tools | `agents.js`, `gateway.js`, `connections.js` |
 | 7 | Show the real state in a browser, on this computer only | `office.js`, `office.html` |
 | 8 | Let the user choose how much is done | `stages.js` |

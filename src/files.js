@@ -160,3 +160,13 @@ export function alone(file, change) {
     pause(20);
   }
 }
+
+/**
+ * Reads a file that an agent wrote. A link could lead to a private file of the user, and ProofCrew itself is not locked in. So only a
+ * real file inside the folder is read. @param {string} folder @param {string} name @param {number} [max]
+ */
+export function readOwn(folder, name, max = 5_000_000) {
+  const full = path.join(folder, name), stat = fs.lstatSync(full);
+  if (!stat.isFile() || stat.size > max || fs.realpathSync(path.dirname(full)) !== path.join(fs.realpathSync(folder), path.dirname(name)).replace(/\/\.?$/, '')) throw fail('PC320', `"${name}" is not a normal file of the project.`);
+  return fs.readFileSync(full, 'utf8');
+}

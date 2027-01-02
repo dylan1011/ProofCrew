@@ -32,7 +32,7 @@ export const paths = (/** @type {string} */ dir) => {
   };
 };
 
-const LISTS = ['bugs', 'accepted', 'tickets', 'meetings', 'guidance', 'reviews', 'ideas', 'journal', 'notes', 'talks', 'together', 'chat', 'decisions', 'handover', 'handled'];
+const LISTS = ['firstTry', 'bugs', 'accepted', 'tickets', 'meetings', 'guidance', 'reviews', 'ideas', 'journal', 'notes', 'talks', 'together', 'chat', 'decisions', 'handover', 'handled'];
 const MAPS = ['active', 'since', 'costs', 'models'];
 export const STATE_VERSION = 2;
 

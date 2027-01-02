@@ -92,7 +92,7 @@ export const unprovedDangers = (s, closed) => risksOf(s, closed).filter((r) => r
 export function exitsOf(s, on) {
   const plan = s['plan'], n = plan?.phases?.length ?? 0, built = n > 0 && s['phase'] >= n, lines = traceOf(s), brief = s['brief'], arch = s['architecture'], design = s['design'], open = plan ? new Set(uncovered(plan, wishes(s)).map((w) => w.id)) : new Set();
   /** @param {string} team @param {string} who @param {string} name @param {boolean} early @param {boolean} used @param {boolean} ready @param {boolean} good @param {string} proof @returns {Exit} */
-  const row = (team, who, name, early, used, ready, good, proof) => ({ team, who, name, early, result: !used ? 'note' : !ready ? 'wait' : good ? 'pass' : 'fail', proof: !used ? 'Not part of this project' : !ready ? 'Not finished yet' : proof });
+  const row = (team, who, name, early, used, ready, good, proof) => ({ team, who, name, early, result: !used ? 'note' : !ready ? 'wait' : good ? 'pass' : 'fail', proof: !used ? (built ? 'Switched off, so nobody checked this' : 'Not part of this project') : !ready ? 'Not finished yet' : proof });
   const missing = (/** @type {string} */ kind) => lines.filter((l) => l.kind === kind && open.has(l.id)).length;
   const must = lines.filter((l) => l.kind === 'requirement' && l.must).length, serious = lines.filter((l) => l.kind !== 'requirement' && l.must).length;
   const areas = (plan?.blueprint ?? []).filter((/** @type {State} */ a) => a['decision']?.trim() && a['proof']?.trim()).length, reasons = (arch?.decisions ?? []).filter((/** @type {State} */ d) => d['why']?.trim()).length;

@@ -12,11 +12,12 @@ export const STAGES = Object.freeze({
   research: { name: 'Research', who: 'Amara', text: 'Looks at other products and technology before the plan', without: 'The plan is made only from your words' },
   product: { name: 'Product brief', who: 'Sofia', text: 'Writes what "finished" means, as a numbered list that is checked at the end', without: 'Nobody checks each wish one by one' },
   architecture: { name: 'Architecture', who: 'Anton', text: 'Decides the structure, the data and the limits, each with a reason', without: 'Marcus decides it beside the plan' },
-  threats: { name: 'Security plan', who: 'Yara and Paul', text: 'Lists the dangers and the rules for personal data before the first line of code', without: 'Protection is only tested at the end, not planned' },
+  threats: { name: 'Security plan', who: 'Yara and Paul', text: 'Lists the dangers and the rules for personal data before the first line of code', without: 'Nobody writes down the dangers and the rules for personal data before the work begins' },
   design: { name: 'Design', who: 'Elena', text: 'Decides colors, screens and messages before the build', without: 'The developers choose a simple look' },
   attack: { name: 'Test lab', who: '9 testers', text: 'Attacks the product and proves bugs', without: 'Only the tests of the project itself are run' },
   panel: { name: 'User lab', who: '5 reviewers', text: 'Uses the product like real people and improves it', without: 'Nobody tries the screens' },
   compare: { name: 'Comparison', who: 'Amara', text: 'Compares with professional products and builds the important gaps', without: 'No comparison' },
+  screens: { name: 'UI judge', who: 'Henrik', text: 'Looks at pictures of the real screens, next to a finished example. Serious problems keep the release closed', without: 'Nobody judges how the screens look' },
   code: { name: 'Code review', who: 'Walter', text: 'Reads the code and removes careless work', without: 'Nobody reads the code' },
   safety: { name: 'Safety check', who: 'Ingrid', text: 'Looks for keys in the code and packages with known holes. Costs nothing when it finds nothing', without: 'Keys and dangerous packages are not looked for' },
   kit: { name: 'Tool files', who: 'Nadia and Mateo', text: 'Checks the files for other tools, such as Prometheus, Grafana, Docker and CI. Costs nothing when they are right', without: 'The files for other tools are not checked' },
@@ -27,12 +28,12 @@ export const STAGE_NAMES = Object.freeze(Object.keys(STAGES));
 /** What departments decide before the plan. */
 export const FIRST_STEPS = Object.freeze(['product', 'architecture', 'threats']);
 /** The steps after the last phase, in order. */
-export const LAST_STEPS = Object.freeze(['compare', 'code', 'safety', 'kit', 'guides']);
+export const LAST_STEPS = Object.freeze(['compare', 'code', 'screens', 'safety', 'kit', 'guides']);
 
-/** "simple" is the size of the plan: only what was asked for. @type {Readonly<Record<string, { name: string, text: string, simple: boolean, enterprise?: boolean, on: readonly string[] }>>} */
+/** "simple" is the size of the plan: a small one. @type {Readonly<Record<string, { name: string, text: string, simple: boolean, enterprise?: boolean, on: readonly string[] }>>} */
 export const LEVELS = Object.freeze({
-  basic: { name: 'Basic', text: 'Only what you asked for, in 1 or 2 phases. For small tools, first ideas and tests', simple: true, on: ['safety'] },
-  standard: { name: 'Standard', text: 'Only what you asked for, but with a security plan, designed, attacked by testers, reviewed and graded', simple: true, on: ['threats', 'design', 'attack', 'code', 'safety', 'exam'] },
+  basic: { name: 'Basic', text: 'Your wish and a few features that people expect, in 1 or 2 phases. For small tools and first ideas', simple: true, on: ['screens', 'safety'] },
+  standard: { name: 'Standard', text: 'A complete small product: more features, a security plan, a design, testers, a code review and an exam', simple: true, on: ['threats', 'design', 'attack', 'screens', 'code', 'safety', 'exam'] },
   complete: { name: 'Complete', text: 'A finished product with everything people expect from a professional one', simple: false, on: STAGE_NAMES },
   enterprise: { name: 'Enterprise', text: 'Complete, plus company sign-in, teams, audit log, admin area, API, dashboards, alerts and more', simple: false, enterprise: true, on: STAGE_NAMES },
 });
@@ -83,7 +84,7 @@ export function jobsOf(config, plan) {
   /** @type {Record<string, number>} */
   const all = {
     research: 1, product: 1, architecture: 1, threats: 2, design: plan.has_ui ? 1 : 0, attack: sum((n) => testersFor(config, plan, n).length), panel: sum((n) => { const p = panelFor(config, plan, n).length; return p ? p + 1 : 0; }),
-    compare: 1, code: 1, safety: 0, kit: 0, guides: 1, exam: 2,
+    compare: 1, screens: plan.has_ui ? 1 : 0, code: 1, safety: 0, kit: 0, guides: 1, exam: 2,
   };
   return { build: 1 + sum((n) => plan.phases[n]?.tasks.length ?? 0), ...Object.fromEntries(STAGE_NAMES.map((s) => [s, stageOn(config, s) ? all[s] ?? 0 : 0])) };
 }

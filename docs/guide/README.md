@@ -13,7 +13,7 @@ This folder is made by `npm run docs`. Change the pages in `docs/content`, not h
 ## Guides
 
 - [Write a good goal](write-a-goal.md): What to say, what to leave out, and examples of weak and strong goals.
-- [Choose how much is done](levels.md): Four levels and thirteen single stages, so a small idea does not cost as much as a large product.
+- [Choose how much is done](levels.md): Four levels and fourteen single stages, so a small idea does not cost as much as a large product.
 - [Give access to your systems](access.md): Answers, developer keys and databases. What the crew asks for, and where your secrets stay.
 - [Set rules for the crew](rules.md): House rules for all projects, project rules in AGENTS.md, and rules during the work.
 - [Follow the work in the office](follow-the-work.md): The work panel, the board and the rooms, how to open the office again, and how to read it on another screen.
@@ -29,6 +29,7 @@ This folder is made by `npm run docs`. Change the pages in `docs/content`, not h
 ## Understand it
 
 - [From a goal to a finished product](quality.md): How the crew turns one sentence into a product that is compared with professional ones, reviewed and explained.
+- [Good screens](screens.md): The design kit, the code check and the UI judge, and how your opinion makes the next product better.
 - [From wish to proof](proof.md): Numbered wishes, dangers and privacy rules, the test that shows each one, handovers, decisions and open risks.
 - [Parts of a professional system](enterprise.md): What the crew adds to a serious product, who builds each part, and which tools it prepares.
 - [How it works](how-it-works.md): The path from your goal to a tested product, and who decides what.

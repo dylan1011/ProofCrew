@@ -19,6 +19,13 @@ async function answers(url) {
   try { const r = await fetch(url, { signal: AbortSignal.timeout(3000), redirect: 'manual' }); await r.body?.cancel(); return true; } catch { return false; } // not ready yet
 }
 
+/** A port that nobody uses now. On a Mac the room shares the ports of the computer, so a fixed number would stop the second product. @returns {Promise<number>} */
+const freePort = () => new Promise((done, no) => {
+  const s = net.createServer();
+  s.once('error', no);
+  s.listen(0, '127.0.0.1', () => { const a = s.address(); s.close(() => done(typeof a === 'object' && a ? a.port : 4300)); });
+});
+
 /**
  * @param {string} dir @param {{ command: string, sandbox: boolean, startMs?: number, online?: boolean, values?: Record<string, string> }} options "values" are secrets of the user, only for "proofcrew live".
  * @returns {Promise<Product>}
@@ -46,7 +53,7 @@ export async function openProduct(dir, { command, sandbox, startMs = START_MS, o
     /** @type {[string, string[]]} */
     const [cmd, all] = sandbox ? locked(room, tmp, args, { online }) : [process.execPath, args.slice(1)];
     /** @type {Record<string, string>} */
-    const env = { ...values, TMPDIR: tmp, ...(sandbox && !online && process.platform === 'linux' ? { ROOM_OWN_NETWORK: '1' } : {}) };
+    const env = { ...values, PORT: String(await freePort()), TMPDIR: tmp, ...(sandbox && !online && process.platform === 'linux' ? { ROOM_OWN_NETWORK: '1' } : {}) };
     for (const k of ['PATH', 'HOME', 'LANG', 'LC_ALL', 'TERM', 'USER', 'SHELL']) { const v = process.env[k]; if (v) env[k] = v; }
     const program = spawn(cmd, all, { cwd: room, env, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
     child = program;
@@ -55,6 +62,8 @@ export async function openProduct(dir, { command, sandbox, startMs = START_MS, o
     void ended.then(clean);
 
     const entry = net.createServer((from) => {
+      // The product can write in this folder. A link in place of the socket would lead out of the room, for example to Docker.
+      if (!fs.lstatSync(socket, { throwIfNoEntry: false })?.isSocket()) { from.on('error', () => from.destroy()); from.destroy(); return; }
       guests.add(from);
       const to = net.connect(socket);
       const close = () => { from.destroy(); to.destroy(); guests.delete(from); };

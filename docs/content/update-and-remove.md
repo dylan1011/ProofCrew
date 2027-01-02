@@ -4,15 +4,23 @@ description: Install a new version without losing projects, or remove everything
 ---
 ## Update
 
-Stop the crew in the project folder first:
+If you installed ProofCrew with npm, one command is enough:
 
 ```sh
-proofcrew stop
+proofcrew update
 ```
 
-Then download the new file and install it in the same way as the first time. It replaces the old version.
+It shows what is new and asks for your yes. Then it downloads the file, checks it, and starts the new version one time. If that does not work, the old version comes back. It does nothing while a crew is working, so stop the crew first with `proofcrew stop`, or wait until it is finished.
 
-Your projects, key and settings stay. Continue a project with `proofcrew start`.
+If you installed it with a file for Windows, Mac or Ubuntu, download the new file and install it in the same way as the first time. The command gives you the address.
+
+Your projects, keys and settings stay. Continue a project with `proofcrew start`.
+
+The office looks for a new version one time a day and sends nothing about you. To stop that, run `proofcrew update off`.
+
+::: note
+The check of the file finds a damaged download. It cannot help if somebody takes over the website itself, because the check number comes from the same place.
+:::
 
 Read the [changelog](changelog.md) before you update in the middle of a project.
 

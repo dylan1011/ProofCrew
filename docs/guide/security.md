@@ -15,7 +15,13 @@
 | Agents with a tool of their own, such as Codex, Cursor or one that you connected | Project folder, a temporary folder, and the sign-in folder of the tool | Open, because the tool needs its model | Your home folder, except the sign-in of this tool |
 | Tests, code and preview of your project | Project folder and a temporary folder | None, only this computer | Your home folder |
 
-On Linux and WSL2, the home folder looks empty in the room. Only programs, such as Node.js in `~/.nvm`, are put back.
+On Linux and WSL2, the home folder looks empty in the room. Only programs, such as Node.js in `~/.nvm`, are put back. The places `/tmp`, `/run`, `/mnt` and `/media` are empty too, so nothing in the room can talk to Docker or to your desktop, or read the Windows disk.
+
+On a Mac, folders with secrets and your personal folders are closed: Documents, Desktop, Downloads, Pictures, Movies, Music, mail, messages and the data of browsers. A personal folder that holds the project itself stays open.
+
+To see that this works on your computer, run `proofcrew doctor`. It tries to break out of the room and shows each check.
+
+Agents also do not get sign-ins from your terminal. Variables that look like a key, a token or a password are removed before an agent starts. Only the sign-in of its own model stays.
 
 "Folders with secrets" are `.ssh`, `.aws`, `.azure`, `.gnupg`, `.kube`, `.docker`, `.config/gcloud`, `.config/gh`, `.proofcrew` and `.claude` in your home folder. Only Claude Code itself can read `.claude`, because its own files are there. Files with passwords, such as `.netrc`, `.npmrc` and `.git-credentials`, are blocked too. Agents that only read, such as the managers, cannot write at all.
 
@@ -25,8 +31,8 @@ Nobody can change the `.git` folder. Git hooks are switched off, so an agent can
 
 Be honest with yourself about these points before you use it with important work:
 
-- **Agents that run in Claude Code can still read many files.** This is the case for Claude Code and for all model services. Known places with secrets are blocked, but not your documents.
-- **On a Mac, the room blocks only known places with secrets**, not the complete home folder.
+- **Agents that run in Claude Code can still read many files.** This is the case for Claude Code and for all model services. Known places with secrets and your personal folders are blocked, but not every other folder.
+- **On a Mac, the room blocks a list of known places**, not the complete home folder. It also uses the network of the Mac, so a product can reach other programs that listen on this computer.
 - **A tool with open internet could send something out.** This is true for every agent tool that is not Claude Code. Connect only tools that you trust.
 - **A web page can try to trick an agent** (prompt injection). The room limits the damage, but does not make it impossible.
 - **New packages can be harmful.** Agents install packages from npm and PyPI. Read the list before you publish.
@@ -51,7 +57,7 @@ Without the locked room, an agent can change every file that you can change. `--
 
 Two checks use no AI and can close the release gate:
 
-- **Keys in the code.** Private keys, access keys of well-known services, and passwords inside addresses.
+- **Keys in the code.** Private keys, access keys of well-known services, passwords inside addresses, and values that look random next to a name such as `apiKey`. Earlier steps of git are searched too, because a push would show them. Such a key does not close the gate, but you must make a new one.
 - **Packages with known security holes.** ProofCrew asks npm about the packages in the lock file. A critical hole closes the gate. Other package systems are not checked yet.
 
 ## Models and tools that you connect

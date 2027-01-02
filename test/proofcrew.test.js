@@ -316,7 +316,7 @@ test('from the office only: a new project, the plan waits, a change, a yes, pict
     assert.equal((await hall.call('/api/send', { type: 'new', goal: 'An adder for two numbers', hours: 9999 })).status, 422);
     const made = await hall.call('/api/send', { type: 'new', goal: '../../An adder for "two" numbers', budget: 90, ask: true });
     assert.equal(made.status, 200, JSON.stringify(made.data));
-    const dir = path.join(env.PROOFCREW_PROJECTS, 'an-adder-for-two-numbers');
+    const dir = path.join(env.PROOFCREW_PROJECTS, 'adder-two-numbers');
     stop.push(dir);
     const o = open(made.data.url);
     const planned = await waitFor(async () => { const v = await o.state(); return v.status === 'planned' && v; });
@@ -334,7 +334,8 @@ test('from the office only: a new project, the plan waits, a change, a yes, pict
 
     const { steps, points } = (await o.call('/api/history')).data;
     assert.ok(steps.length >= 3 && points.length === 2);
-    assert.match((await o.call(`/api/change?${steps.at(-1).id}`)).data.text, /add\.mjs/);
+    assert.match((await o.call(`/api/change?${steps.at(-1).id}`)).data.text, /design\/kit\.css/);
+    assert.match((await o.call(`/api/change?${steps.at(-2).id}`)).data.text, /add\.mjs/);
     for (const bad of ['HEAD', '--output=/tmp/x', '0'.repeat(40)]) assert.equal((await o.call(`/api/change?${encodeURIComponent(bad)}`)).status, 404, bad);
 
     if (findBrowser()) {

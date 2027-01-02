@@ -6,7 +6,9 @@ import path from 'node:path';
 import { askClaude, canWrite, classify } from './claude.js';
 import { connections, fillCommand, mayPass, parseCommand } from './connections.js';
 import { crewOf, groupOf, insideClaude, onThisComputer, split, toolName, TOOLS } from './crew.js';
+import { withoutSecrets } from './env.js';
 import { has, locked, run } from './exec.js';
+import { readOwn } from './files.js';
 
 export { canWrite };
 
@@ -36,7 +38,7 @@ const PROGRAMS = {
     home: ['.codex'], keys: /^(CODEX|OPENAI)_/, stdin: true,
     // ProofCrew locks the whole program itself, see locked() in exec.js, so its own lock is not needed a second time.
     args: ({ model, dir, tmp, schemaFile, sandbox }) => ['exec', '--skip-git-repo-check', '--ephemeral', '--color', 'never', '-C', dir, ...(sandbox ? ['--dangerously-bypass-approvals-and-sandbox'] : ['--sandbox', 'workspace-write']), '--output-schema', schemaFile, '-o', path.join(tmp, 'answer.txt'), ...(model ? ['-m', model] : []), '-'],
-    read: (r, tmp) => { try { return { answer: fs.readFileSync(path.join(tmp, 'answer.txt'), 'utf8') }; } catch { return { answer: '' }; } },
+    read: (r, tmp) => { try { return { answer: readOwn(tmp, 'answer.txt') }; } catch { return { answer: '' }; } },
   },
   cursor: {
     home: ['.cursor', '.config/cursor', '.local/share/cursor-agent'], keys: /^CURSOR_/,
@@ -51,7 +53,7 @@ function connected(tool) {
   return {
     home: c.home, stdin: c.stdin, keys: { test: (k) => mayPass(tool, c, k) }, env: c.env, file: true,
     args: (v) => fillCommand(c, v).slice(1),
-    read: (r, tmp, schema) => { let text = ''; try { text = fs.readFileSync(path.join(tmp, 'report.json'), 'utf8'); } catch { /* it answered with words */ } return { answer: findReport(text) ?? searchReport(r.stdout, schema), error: '' }; },
+    read: (r, tmp, schema) => { let text = ''; try { text = readOwn(tmp, 'report.json'); } catch { /* it answered with words */ } return { answer: findReport(text) ?? searchReport(r.stdout, schema), error: '' }; },
   };
 }
 const programOf = (tool) => (Object.hasOwn(PROGRAMS, tool) ? PROGRAMS[tool] : connected(tool));
@@ -134,7 +136,7 @@ async function askProgram(tool, model, opts) {
     // A very long text does not fit in the arguments of a program.
     if (!p.stdin && Buffer.byteLength(prompt) > 100_000) { const f = path.join(tmp, 'job.md'); fs.writeFileSync(f, prompt); prompt = `Read the file ${f} completely and do the job in it. Your last message must be only the JSON object that it asks for.`; }
     // Secrets of other services are not passed on. The tool keeps its own.
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => p.keys.test(k) || !/^(ANTHROPIC_|CLAUDE)|TOKEN|SECRET|PASSWORD|API_?KEY/i.test(k)));
+    const env = withoutSecrets(Object.fromEntries(Object.entries(process.env).filter(([k]) => p.keys.test(k) || !/^(?:ANTHROPIC_|CLAUDE)/.test(k))), (k) => p.keys.test(k));
     Object.assign(env, { TMPDIR: tmp, npm_config_cache: path.join(tmp, 'npm') }, p.env);
     const bin = binOf(tool);
     const args = p.args({ prompt, model, schema, schemaFile, dir, tmp, sandbox: config.sandbox });

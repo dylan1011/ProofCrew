@@ -40,4 +40,4 @@ Keep `goal.txt` outside the project folder, or commit it first.
 
 ## Big projects
 
-Give a higher limit, because a complete product needs many steps. To check your idea first, add `--level basic`. That builds a small version with only what you asked for, see [levels](levels.md). You can add more with [tickets](changes-and-tickets.md).
+Give a higher limit, because a complete product needs many steps. To check your idea first, add `--level basic`. That builds a small version with your wish and a few features that people expect, see [levels](levels.md). You can add more with [tickets](changes-and-tickets.md).

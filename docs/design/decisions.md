@@ -79,3 +79,22 @@ Each entry has the choice, the reason, what was not chosen, and the price of it.
 - **Reason:** a small tool does not need an exam and five reviewers, and each stage costs money.
 - **Not chosen:** the complete way for each project.
 - **Price:** more combinations to test. The report must always say what was left out.
+
+## 14. Finished design parts instead of a new design for each product
+
+- **Reason:** an AI that invents colors and buttons each time makes average screens and uses many tokens for it.
+- **Not chosen:** more AI jobs for design and review in every phase.
+- **Price:** products share a family look. Four styles and free layouts make that smaller.
+
+## 15. Plain code checks first, AI only repairs
+
+- **Reason:** a program gives the same answer each time and costs no tokens. AI is used only for what a program cannot see, such as the look of a screen.
+- **Not chosen:** harder AI reviews after every phase.
+- **Price:** the program reads text, not meaning. It can miss a problem or warn about correct code, so a developer can keep a place with a reason.
+
+## 16. Learned rules have fixed words
+
+- **Reason:** text of an agent that becomes a rule for all projects would be a way to attack them.
+- **Not chosen:** agents that write their own memory.
+- **Price:** only known kinds of mistakes can be learned.
+
